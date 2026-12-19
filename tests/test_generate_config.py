@@ -1,0 +1,144 @@
+"""Unit tests for config generation and headless CLI command building."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import generate_config  # noqa: E402
+import run_generator  # noqa: E402
+
+
+class TestGenerateConfig(unittest.TestCase):
+    def test_standalone_config_is_valid_toml_and_sets_expected_keys(self) -> None:
+        text = generate_config.generate_config_text(
+            gemini_api_key="test-gemini-key",
+            pexels_api_key="test-pexels-key",
+        )
+        data = tomllib.loads(text)
+        app = data["app"]
+        self.assertEqual(app["llm_provider"], "gemini")
+        self.assertEqual(app["gemini_api_key"], "test-gemini-key")
+        self.assertEqual(app["gemini_model_name"], "gemini-2.5-flash")
+        self.assertEqual(app["video_source"], "pexels")
+        self.assertEqual(app["pexels_api_keys"], ["test-pexels-key"])
+        self.assertEqual(app["subtitle_provider"], "edge")
+
+    def test_template_patch_preserves_other_sections_and_rotates_keys(self) -> None:
+        sample_template = (
+            'log_level = "DEBUG"\n'
+            "\n"
+            "[app]\n"
+            'video_source = "pixabay"\n'
+            "pexels_api_keys = []\n"
+            'llm_provider = "moonshot"\n'
+            'gemini_api_key = ""\n'
+            'gemini_model_name = ""\n'
+            'subtitle_provider = "whisper"\n'
+            "edge_tts_timeout = 10\n"
+            "tls_verify = true\n"
+            'unrelated_setting = "keep-me"\n'
+            "\n"
+            "[ui]\n"
+            "bgm_volume = 0.2\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            template = Path(tmpdir) / "config.example.toml"
+            template.write_text(sample_template, encoding="utf-8")
+
+            text = generate_config.generate_config_text(
+                gemini_api_key='key-with-"quote"\\slash',
+                pexels_api_key="pexels-1, pexels-2",
+                template_path=template,
+            )
+
+        data = tomllib.loads(text)
+        app = data["app"]
+        self.assertEqual(app["gemini_api_key"], 'key-with-"quote"\\slash')
+        self.assertEqual(app["pexels_api_keys"], ["pexels-1", "pexels-2"])
+        self.assertEqual(app["llm_provider"], "gemini")
+        self.assertEqual(app["gemini_model_name"], "gemini-2.5-flash")
+        self.assertEqual(app["video_source"], "pexels")
+        self.assertEqual(app["subtitle_provider"], "edge")
+        self.assertEqual(app["unrelated_setting"], "keep-me")
+        self.assertEqual(data["ui"]["bgm_volume"], 0.2)
+
+    def test_missing_secrets_fail_loudly(self) -> None:
+        with self.assertRaises(ValueError):
+            generate_config.generate_config_text(gemini_api_key="", pexels_api_key="abc")
+        with self.assertRaises(ValueError):
+            generate_config.generate_config_text(gemini_api_key="abc", pexels_api_key="  ")
+
+    def test_cli_invocation_writes_file_and_masks_secrets(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_path = Path(tmpdir) / "config.toml"
+            env = os.environ.copy()
+            env["GEMINI_API_KEY"] = "super-secret-gemini-value"
+            env["PEXELS_API_KEY"] = "super-secret-pexels-value"
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "generate_config.py"), "--output", str(out_path)],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            self.assertNotIn("super-secret-gemini-value", proc.stdout)
+            self.assertNotIn("super-secret-pexels-value", proc.stdout)
+            parsed = tomllib.loads(out_path.read_text(encoding="utf-8"))
+            self.assertEqual(parsed["app"]["gemini_api_key"], "super-secret-gemini-value")
+
+
+class TestRunGenerator(unittest.TestCase):
+    def test_hindi_auto_voice_and_devanagari_font(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mpt_dir = Path(tmpdir)
+            fonts_dir = mpt_dir / "resource" / "fonts"
+            fonts_dir.mkdir(parents=True)
+            (fonts_dir / "NotoSansDevanagari-Regular.ttf").write_bytes(b"font")
+
+            cmd = run_generator.build_cli_command(
+                mpt_dir=mpt_dir,
+                task_id="12345678-1234-5678-1234-567812345678",
+                video_topic="अंतरिक्ष के रोचक तथ्य",
+                video_language="hi",
+                voice_name="",
+                video_aspect="9:16",
+            )
+            self.assertIn("hi-IN", cmd)
+            self.assertIn("hi-IN-MadhurNeural", cmd)
+            self.assertIn("NotoSansDevanagari-Regular.ttf", cmd)
+            self.assertIn("--subtitle-enabled", cmd)
+            self.assertIn("random", cmd)
+
+    def test_english_explicit_voice(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mpt_dir = Path(tmpdir)
+            fonts_dir = mpt_dir / "resource" / "fonts"
+            fonts_dir.mkdir(parents=True)
+            (fonts_dir / "BeVietnamPro-Bold.ttf").write_bytes(b"font")
+
+            cmd = run_generator.build_cli_command(
+                mpt_dir=mpt_dir,
+                task_id="12345678-1234-5678-1234-567812345678",
+                video_topic="Space facts",
+                video_language="en",
+                voice_name="en-AU-NatashaNeural-Female",
+                video_aspect="16:9",
+            )
+            self.assertIn("en-US", cmd)
+            self.assertIn("en-AU-NatashaNeural-Female", cmd)
+            self.assertIn("BeVietnamPro-Bold.ttf", cmd)
+            self.assertIn("16:9", cmd)
+
+
+if __name__ == "__main__":
+    unittest.main()
