@@ -32,6 +32,27 @@ class TestGenerateConfig(unittest.TestCase):
         self.assertEqual(app["pexels_api_keys"], ["test-pexels-key"])
         self.assertEqual(app["subtitle_provider"], "edge")
 
+    def test_pixabay_fallback_when_pexels_not_set(self) -> None:
+        text = generate_config.generate_config_text(
+            gemini_api_key="test-gemini-key",
+            pixabay_api_key="pix-1, pix-2",
+        )
+        data = tomllib.loads(text)
+        app = data["app"]
+        self.assertEqual(app["video_source"], "pixabay")
+        self.assertEqual(app["pixabay_api_keys"], ["pix-1", "pix-2"])
+        self.assertEqual(app["pexels_api_keys"], [])
+
+    def test_coverr_fallback_when_only_coverr_set(self) -> None:
+        text = generate_config.generate_config_text(
+            gemini_api_key="test-gemini-key",
+            coverr_api_key="cov-key",
+        )
+        data = tomllib.loads(text)
+        app = data["app"]
+        self.assertEqual(app["video_source"], "coverr")
+        self.assertEqual(app["coverr_api_keys"], ["cov-key"])
+
     def test_template_patch_preserves_other_sections_and_rotates_keys(self) -> None:
         sample_template = (
             'log_level = "DEBUG"\n'
@@ -39,6 +60,8 @@ class TestGenerateConfig(unittest.TestCase):
             "[app]\n"
             'video_source = "pixabay"\n'
             "pexels_api_keys = []\n"
+            "pixabay_api_keys = []\n"
+            "coverr_api_keys = []\n"
             'llm_provider = "moonshot"\n'
             'gemini_api_key = ""\n'
             'gemini_model_name = ""\n'
@@ -75,14 +98,16 @@ class TestGenerateConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate_config.generate_config_text(gemini_api_key="", pexels_api_key="abc")
         with self.assertRaises(ValueError):
-            generate_config.generate_config_text(gemini_api_key="abc", pexels_api_key="  ")
+            generate_config.generate_config_text(gemini_api_key="abc")
 
     def test_cli_invocation_writes_file_and_masks_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             out_path = Path(tmpdir) / "config.toml"
             env = os.environ.copy()
             env["GEMINI_API_KEY"] = "super-secret-gemini-value"
-            env["PEXELS_API_KEY"] = "super-secret-pexels-value"
+            env["PIXABAY_API_KEY"] = "super-secret-pixabay-value"
+            env.pop("PEXELS_API_KEY", None)
+            env.pop("COVERR_API_KEY", None)
             proc = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "generate_config.py"), "--output", str(out_path)],
                 env=env,
@@ -92,9 +117,11 @@ class TestGenerateConfig(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr)
             self.assertNotIn("super-secret-gemini-value", proc.stdout)
-            self.assertNotIn("super-secret-pexels-value", proc.stdout)
+            self.assertNotIn("super-secret-pixabay-value", proc.stdout)
+            self.assertIn("video_source      = pixabay", proc.stdout)
             parsed = tomllib.loads(out_path.read_text(encoding="utf-8"))
-            self.assertEqual(parsed["app"]["gemini_api_key"], "super-secret-gemini-value")
+            self.assertEqual(parsed["app"]["video_source"], "pixabay")
+            self.assertEqual(parsed["app"]["pixabay_api_keys"], ["super-secret-pixabay-value"])
 
 
 class TestRunGenerator(unittest.TestCase):
@@ -112,19 +139,25 @@ class TestRunGenerator(unittest.TestCase):
                 video_language="hi",
                 voice_name="",
                 video_aspect="9:16",
+                video_source="pixabay",
             )
             self.assertIn("hi-IN", cmd)
             self.assertIn("hi-IN-MadhurNeural", cmd)
             self.assertIn("NotoSansDevanagari-Regular.ttf", cmd)
+            self.assertIn("pixabay", cmd)
             self.assertIn("--subtitle-enabled", cmd)
             self.assertIn("random", cmd)
 
-    def test_english_explicit_voice(self) -> None:
+    def test_english_explicit_voice_reads_source_from_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             mpt_dir = Path(tmpdir)
             fonts_dir = mpt_dir / "resource" / "fonts"
             fonts_dir.mkdir(parents=True)
             (fonts_dir / "BeVietnamPro-Bold.ttf").write_bytes(b"font")
+            (mpt_dir / "config.toml").write_text(
+                '[app]\nvideo_source = "pixabay"\n',
+                encoding="utf-8",
+            )
 
             cmd = run_generator.build_cli_command(
                 mpt_dir=mpt_dir,
@@ -137,6 +170,7 @@ class TestRunGenerator(unittest.TestCase):
             self.assertIn("en-US", cmd)
             self.assertIn("en-AU-NatashaNeural-Female", cmd)
             self.assertIn("BeVietnamPro-Bold.ttf", cmd)
+            self.assertIn("pixabay", cmd)
             self.assertIn("16:9", cmd)
 
 
