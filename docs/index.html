@@ -112,9 +112,12 @@
     }
     .tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 14px;
+    }
+    @media (max-width: 560px) {
+      .tabs { grid-template-columns: 1fr; }
     }
     .tab {
       border: 1px solid var(--border);
@@ -396,15 +399,41 @@
         </h2>
 
         <div class="tabs">
-          <button type="button" class="tab active" data-mode="stock">AI Stock Footage</button>
+          <button type="button" class="tab active" data-mode="hf_ai_video">AI Video (HF Free)</button>
+          <button type="button" class="tab" data-mode="stock">AI Stock Footage</button>
           <button type="button" class="tab" data-mode="ugc">UGC Photos / Clips</button>
         </div>
 
-        <div id="stockNote" class="hint" style="background:var(--panel-2);border:1px solid var(--border);padding:10px 12px;border-radius:10px;margin-bottom:12px;">
-          <strong>Important:</strong> Free Stock mode searches <strong>Pixabay</strong> for existing HD clips (it does <em>not</em> generate brand-new AI scenes from text). For exact scenes, either enter short English <strong>Exact Search Keywords</strong> below, or switch to <strong>UGC Photos / Clips</strong> and upload your own photos/videos!
+        <div id="hfBox" class="field">
+          <div class="hint" style="background:rgba(124,92,255,0.12);border:1px solid rgba(124,92,255,0.4);padding:10px 12px;border-radius:10px;margin-bottom:10px;">
+            <strong>Direct Moving AI Video (ZeroGPU Free!):</strong> Calls <strong>LTX-Video</strong> (fallback: <strong>Wan 2.1 Fast</strong>) on Hugging Face free GPUs to generate a <strong>real moving AI clip</strong> from your exact prompt — or animate a UGC photo! Add free secret <code>HF_TOKEN</code> in GitHub Settings → Secrets for higher quota.
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label for="hfDuration">AI Clip Duration <span class="val" id="hfDurationVal">4s</span></label>
+              <input id="hfDuration" type="range" min="2" max="5" step="1" value="4" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="hfInputImage">Animate UGC Photo <span class="val">(optional)</span></label>
+              <select id="hfInputImage">
+                <option value="">None (pure Text-to-Video)</option>
+              </select>
+            </div>
+          </div>
+          <div class="switch-row" style="margin-bottom:0;">
+            <div>
+              <strong>Add Voiceover + Captions + Music</strong>
+              <div class="hint">Off = fast raw moving AI video only. On = runs through MoneyPrinterTurbo too.</div>
+            </div>
+            <input type="checkbox" id="hfAddVoiceover" />
+          </div>
         </div>
 
-        <div id="videoTermsBox" class="field">
+        <div id="stockNote" class="hint hidden" style="background:var(--panel-2);border:1px solid var(--border);padding:10px 12px;border-radius:10px;margin-bottom:12px;">
+          <strong>Important:</strong> Free Stock mode searches <strong>Pixabay</strong> for existing HD clips (it does <em>not</em> generate brand-new AI scenes from text). For exact scenes, either enter short English <strong>Exact Search Keywords</strong> below, or switch to <strong>AI Video (HF Free)</strong> / <strong>UGC Photos / Clips</strong>!
+        </div>
+
+        <div id="videoTermsBox" class="field hidden">
           <label for="videoTerms">Exact Stock Search Keywords <span class="val">(optional — comma-separated)</span></label>
           <input id="videoTerms" type="text" placeholder="e.g. black sports car night, racing track drift, spinning car wheels" />
           <div class="hint" style="margin-top:4px;">When filled, Pixabay searches these exact words instead of letting Gemini guess.</div>
@@ -709,6 +738,11 @@
       previewText: document.getElementById("previewText"),
       aspectLabel: document.getElementById("aspectLabel"),
       gallery: document.getElementById("gallery"),
+      hfBox: document.getElementById("hfBox"),
+      hfDuration: document.getElementById("hfDuration"),
+      hfDurationVal: document.getElementById("hfDurationVal"),
+      hfInputImage: document.getElementById("hfInputImage"),
+      hfAddVoiceover: document.getElementById("hfAddVoiceover"),
       stockNote: document.getElementById("stockNote"),
       videoTermsBox: document.getElementById("videoTermsBox"),
       videoTerms: document.getElementById("videoTerms"),
@@ -721,7 +755,7 @@
       concatMode: document.getElementById("concatMode"),
     };
 
-    let sourceMode = "stock";
+    let sourceMode = "hf_ai_video";
     let pollTimer = null;
 
     els.token.value = localStorage.getItem("crs_gh_token") || "";
@@ -742,10 +776,11 @@
         document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         sourceMode = btn.dataset.mode;
+        els.hfBox.classList.toggle("hidden", sourceMode !== "hf_ai_video");
         els.ugcBox.classList.toggle("hidden", sourceMode !== "ugc");
-        els.stockNote.classList.toggle("hidden", sourceMode === "ugc");
-        els.videoTermsBox.classList.toggle("hidden", sourceMode === "ugc");
-        if (sourceMode === "ugc") loadUgcFiles();
+        els.stockNote.classList.toggle("hidden", sourceMode !== "stock");
+        els.videoTermsBox.classList.toggle("hidden", sourceMode !== "stock");
+        if (sourceMode === "ugc" || sourceMode === "hf_ai_video") loadUgcFiles();
         updatePreview();
       });
     });
@@ -770,10 +805,11 @@
       els.language, els.aspect, els.ccEnabled, els.style, els.position,
       els.textColor, els.fontSize, els.strokeWidth, els.bgPill,
       els.transition, els.clipDuration, els.voiceRate, els.bgmEnabled,
-      els.bgmVolume,
+      els.bgmVolume, els.hfDuration,
     ].forEach((el) => el.addEventListener("input", updatePreview));
 
     function updatePreview() {
+      els.hfDurationVal.textContent = `${els.hfDuration.value}s`;
       els.fontSizeVal.textContent = `${els.fontSize.value}px`;
       els.strokeWidthVal.textContent = els.strokeWidth.value;
       els.clipDurationVal.textContent = `${els.clipDuration.value}s`;
@@ -822,6 +858,10 @@
     function buildPayload() {
       const selectedUgc = Array.from(document.querySelectorAll(".ugc-check:checked")).map((c) => c.value);
       const extra = {
+        generation_mode: sourceMode,
+        hf_duration: Number(els.hfDuration.value),
+        hf_input_image: sourceMode === "hf_ai_video" ? els.hfInputImage.value : "",
+        hf_add_voiceover: sourceMode === "hf_ai_video" ? els.hfAddVoiceover.checked : false,
         video_script: els.customScript.value.trim(),
         video_script_prompt: els.scriptPrompt.value.trim(),
         video_terms: sourceMode === "stock" ? els.videoTerms.value.trim() : "",
@@ -942,7 +982,12 @@
         const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc`);
         if (!res.ok) throw new Error("Unable to read assets/ugc");
         const items = await res.json();
-        const media = items.filter((f) => /\.(mp4|mov|m4v|webm|jpg|jpeg|png)$/i.test(f.name));
+        const media = items.filter((f) => /\.(mp4|mov|m4v|webm|jpg|jpeg|png|webp)$/i.test(f.name));
+        const imgs = media.filter((f) => /\.(jpg|jpeg|png|webp)$/i.test(f.name));
+        const prevImg = els.hfInputImage.value;
+        els.hfInputImage.innerHTML = `<option value="">None (pure Text-to-Video)</option>` +
+          imgs.map((f) => `<option value="${f.name}">${f.name}</option>`).join("");
+        if (prevImg) els.hfInputImage.value = prevImg;
         if (!media.length) {
           els.ugcList.innerHTML = `<div class="hint">No clips yet. Click <strong>Upload clips</strong> above to add .mp4 files to <code>assets/ugc/</code>.</div>`;
           return;
@@ -1103,6 +1148,7 @@
     }
 
     updatePreview();
+    loadUgcFiles();
     loadGallery();
   </script>
 </body>
