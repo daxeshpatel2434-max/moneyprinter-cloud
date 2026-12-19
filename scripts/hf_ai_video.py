@@ -11,6 +11,7 @@ rate limits (free Hugging Face account, no credit card required).
 from __future__ import annotations
 
 import argparse
+import inspect
 import os
 import shutil
 import sys
@@ -72,7 +73,11 @@ def _make_client(space_id: str, hf_token: str | None):
 
     kwargs: dict[str, Any] = {}
     if hf_token:
-        kwargs["hf_token"] = hf_token
+        params = inspect.signature(Client.__init__).parameters
+        if "token" in params:
+            kwargs["token"] = hf_token
+        elif "hf_token" in params:
+            kwargs["hf_token"] = hf_token
     return Client(space_id, **kwargs)
 
 
