@@ -15,12 +15,19 @@ import hf_ai_video  # noqa: E402
 
 class TestHfAiVideo(unittest.TestCase):
     def test_dimensions_and_duration_clamping(self) -> None:
-        self.assertEqual(hf_ai_video.resolve_dimensions("9:16"), (512, 704))
-        self.assertEqual(hf_ai_video.resolve_dimensions("16:9"), (704, 512))
-        self.assertEqual(hf_ai_video.resolve_dimensions("1:1"), (512, 512))
+        self.assertEqual(hf_ai_video.resolve_dimensions("9:16"), (576, 1024))
+        self.assertEqual(hf_ai_video.resolve_dimensions("16:9"), (1024, 576))
+        self.assertEqual(hf_ai_video.resolve_dimensions("1:1"), (768, 768))
+        self.assertEqual(hf_ai_video.resolve_ltx_dimensions("9:16"), (512, 704))
         self.assertEqual(hf_ai_video.clamp_duration("10"), 5.0)
         self.assertEqual(hf_ai_video.clamp_duration("0.5"), 2.0)
         self.assertEqual(hf_ai_video.clamp_duration("invalid", default=4.0), 4.0)
+
+    def test_provider_chain_prefers_wan22_for_image_to_video(self) -> None:
+        i2v = [name for name, _ in hf_ai_video.select_provider_chain(True)]
+        t2v = [name for name, _ in hf_ai_video.select_provider_chain(False)]
+        self.assertEqual(i2v[0], "zerogpu-aoti/wan2-2-fp8da-aoti-faster")
+        self.assertEqual(t2v[0], "multimodalart/wan2-1-fast")
 
     def test_extract_video_path_variants(self) -> None:
         self.assertEqual(hf_ai_video.extract_video_path("/tmp/out.mp4"), "/tmp/out.mp4")
