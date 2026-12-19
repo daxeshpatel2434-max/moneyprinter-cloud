@@ -114,7 +114,7 @@ jobs:
           python3 scripts/generate_config.py \
             --template "$MPT_DIR/config.example.toml" \
             --output "$MPT_DIR/config.toml" \
-            --gemini-model "gemini-2.5-flash"
+            --gemini-model "gemini-3.5-flash-lite"
 
       - name: Inspect MoneyPrinterTurbo CLI options
         working-directory: ${{ env.MPT_DIR }}
