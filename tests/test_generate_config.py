@@ -27,7 +27,7 @@ class TestGenerateConfig(unittest.TestCase):
         app = data["app"]
         self.assertEqual(app["llm_provider"], "gemini")
         self.assertEqual(app["gemini_api_key"], "test-gemini-key")
-        self.assertEqual(app["gemini_model_name"], "gemini-2.5-flash")
+        self.assertEqual(app["gemini_model_name"], "gemini-3.5-flash-lite")
         self.assertEqual(app["video_source"], "pexels")
         self.assertEqual(app["pexels_api_keys"], ["test-pexels-key"])
         self.assertEqual(app["subtitle_provider"], "edge")
@@ -88,7 +88,7 @@ class TestGenerateConfig(unittest.TestCase):
         self.assertEqual(app["gemini_api_key"], 'key-with-"quote"\\slash')
         self.assertEqual(app["pexels_api_keys"], ["pexels-1", "pexels-2"])
         self.assertEqual(app["llm_provider"], "gemini")
-        self.assertEqual(app["gemini_model_name"], "gemini-2.5-flash")
+        self.assertEqual(app["gemini_model_name"], "gemini-3.5-flash-lite")
         self.assertEqual(app["video_source"], "pexels")
         self.assertEqual(app["subtitle_provider"], "edge")
         self.assertEqual(app["unrelated_setting"], "keep-me")
