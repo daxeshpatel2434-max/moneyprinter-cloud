@@ -1,92 +1,54 @@
-# Cloud Automated Reels/Shorts Generator
+# Cloud Reels Studio
 
-Generate vertical Reels, YouTube Shorts, landscape videos, or square videos **100% free in the cloud** using [`harry0703/MoneyPrinterTurbo`](https://github.com/harry0703/MoneyPrinterTurbo) on **GitHub Actions** Ubuntu runners — no local GPU, CPU, or FFmpeg install needed.
+Generate pro-quality Reels, YouTube Shorts, landscape videos, or square videos **100% free in the cloud** using [`harry0703/MoneyPrinterTurbo`](https://github.com/harry0703/MoneyPrinterTurbo), **GitHub Actions**, and a built-in **GitHub Pages Web Studio** — zero local PC CPU/GPU usage.
 
-## What You Get
+## Features
 
-- **Script generation**: Google Gemini (`gemini-3.5-flash-lite`) via your free AI Studio API key
-- **Stock footage**: Free HD clips via **Pixabay** (recommended if Pexels signups are paused), **Pexels**, or **Coverr**
-- **Voiceover**: Free Microsoft Edge TTS (English, Hindi, and more)
-- **Subtitles**: Auto-synced Edge subtitles with `BeVietnamPro-Bold.ttf` (English) and `NotoSansDevanagari-Regular.ttf` (Hindi)
-- **Background music**: Built-in royalty-free tracks (`--bgm-type random`)
-- **Output**: Downloadable `final-1.mp4` uploaded as a GitHub Actions Artifact (retained for 14 days)
+- **Cloud Web Studio (`docs/index.html`)** — One visual dashboard with live caption preview, all controls, direct one-click cloud trigger, and inline MP4 video preview gallery.
+- **Pro Quality Captions** — Presets: `viral_pop` (word-by-word + `pop_spring` bounce), `pill_box` (dark rounded pill), `clean_sentence`, plus full color/size/position/outline control.
+- **CC On / Off Toggle** — Disable subtitles cleanly (`--no-subtitle-enabled`) anytime.
+- **UGC Local Clips Mode** — Drop your own `.mp4` / `.mov` / `.webm` clips into `assets/ugc/` to edit them with AI script, Edge TTS voiceover, captions, transitions, and music.
+- **Free Stock Footage** — Auto-selects **Pixabay** (recommended), **Pexels**, or **Coverr**.
+- **Direct MP4 Preview & Download** — Every rendered `final-1.mp4` is uploaded as a **GitHub Release** (streamable right inside the Studio!) and as a GitHub Actions Artifact.
 
 ## Project Structure
 
 ```text
 .
-├── .github/workflows/generate-video.yml   # Manual GitHub Actions workflow
+├── .github/workflows/generate-video.yml   # Manual GitHub Actions workflow + Release publisher
+├── assets/ugc/README.md                   # Drop real UGC .mp4 clips here
+├── docs/
+│   ├── index.html                         # GitHub Pages Cloud Reels Studio UI
+│   └── .nojekyll
 ├── scripts/
 │   ├── generate_config.py                 # Generates validated config.toml from secrets
-│   └── run_generator.py                   # Headless wrapper for MoneyPrinterTurbo cli.py
+│   └── run_generator.py                   # Pro headless wrapper for MoneyPrinterTurbo cli.py
 ├── tests/
-│   └── test_generate_config.py            # Local unit tests for config & CLI command builder
+│   └── test_generate_config.py            # Unit tests
 └── README.md
 ```
 
-## Step 1: Get Two Free API Keys
+## GitHub Secrets Required
 
-1. **`GEMINI_API_KEY`** — Create a free key at [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. **One free stock-video key** (add whichever one you have):
-   - **`PIXABAY_API_KEY`** *(recommended — instant free key)* — Sign in at [Pixabay API Docs](https://pixabay.com/api/docs/) and copy the key shown under **Parameters → `key`**.
-   - **`PEXELS_API_KEY`** — From [Pexels API](https://www.pexels.com/api/) *(note: Pexels occasionally pauses new key issuance)*.
-   - **`COVERR_API_KEY`** — From [Coverr Developers](https://coverr.co/developers?ctx=header_navigation).
+Add these in **Settings → Secrets and variables → Actions**:
+
+1. **`GEMINI_API_KEY`** — Free key from [Google AI Studio](https://aistudio.google.com/app/apikey) (uses `gemini-3.5-flash-lite`).
+2. **One free stock-video key:**
+   - **`PIXABAY_API_KEY`** *(recommended)* — [Pixabay API Docs](https://pixabay.com/api/docs/)
+   - **`PEXELS_API_KEY`** — [Pexels API](https://www.pexels.com/api/)
+   - **`COVERR_API_KEY`** — [Coverr Developers](https://coverr.co/developers?ctx=header_navigation)
+
+## Enabling the Cloud Reels Studio (GitHub Pages)
+
+1. Go to **Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
+3. Branch: **`main`**, Folder: **`/docs`**, then click **Save**.
+4. Open `https://<your-username>.github.io/<repo-name>/`!
 
 > [!TIP]
-> You can pass multiple keys separated by commas (e.g., `key1,key2`) in any stock-video secret — `generate_config.py` splits them into the matching key list for automatic rotation. If more than one provider secret is set, priority order is `pexels` → `pixabay` → `coverr`.
+> To trigger renders directly from the Studio's **Generate on Cloud** button, create a [fine-grained Personal Access Token](https://github.com/settings/personal-access-tokens/new) scoped **only to this repo** with **`Actions: Read and write`**. The token is stored only in your browser's `localStorage`; your Gemini and Pixabay keys stay encrypted in GitHub Secrets.
 
-## Step 2: Add GitHub Secrets
-
-Push this folder to a GitHub repository (public repos get unlimited free GitHub Actions minutes; private repos get 2,000 free minutes/month).
-
-Then add your secrets:
-
-1. Open your repository on GitHub.
-2. Go to **Settings** → **Secrets and variables** → **Actions**.
-3. Click **New repository secret** and add:
-   - Name: `GEMINI_API_KEY` → Value: your Gemini API key
-   - Name: `PIXABAY_API_KEY` *(or `PEXELS_API_KEY` / `COVERR_API_KEY`)* → Value: your stock video API key
-
-Never commit `config.toml` or paste API keys into workflow files.
-
-## Step 3: Click "Run workflow"
-
-1. Open the **Actions** tab in your GitHub repository.
-2. Select **Generate Reel/Short** from the left sidebar.
-3. Click **Run workflow** and fill in the inputs:
-
-| Input | Required | Options / Default | Notes |
-| --- | --- | --- | --- |
-| `video_topic` | Yes | *(string)* | Example: `5 mind-blowing space facts` |
-| `video_language` | Yes | `en` (default), `hi` | Picks `en-US`/`hi-IN` script language and matching subtitle font |
-| `voice_name` | No | `en-AU-NatashaNeural-Female` | For Hindi, enter `hi-IN-MadhurNeural` (or leave blank to auto-match the selected language) |
-| `video_aspect` | Yes | `9:16` (default), `16:9`, `1:1` | `9:16` for Reels/Shorts/TikTok, `16:9` for YouTube, `1:1` for feeds |
-
-4. Click the green **Run workflow** button.
-5. Wait for the **Render Reel on Ubuntu Cloud Runner** job to finish.
-
-## Step 4: Download Your Video
-
-1. Click into the completed workflow run under **Actions**.
-2. Scroll down to the **Artifacts** section.
-3. Download **`reel-<run_number>`** — unzip it to get **`final-1.mp4`**.
-
-## Popular Free Edge TTS Voices
-
-| Language | Voice Name |
-| --- | --- |
-| English (AU, Female) | `en-AU-NatashaNeural-Female` |
-| English (US, Male) | `en-US-AndrewMultilingualNeural-Male` |
-| English (US, Female) | `en-US-AvaMultilingualNeural-Female` |
-| Hindi (IN, Male) | `hi-IN-MadhurNeural` |
-| Hindi (IN, Female) | `hi-IN-SwaraNeural` |
-
-> [!NOTE]
-> MoneyPrinterTurbo automatically strips trailing `-Female` / `-Male` labels when calling Edge TTS, so both `en-AU-NatashaNeural-Female` and `hi-IN-MadhurNeural` work cleanly.
-
-## Local Validation
-
-You can verify the config generator and CLI wrapper locally with Python 3.11+ without installing MoneyPrinterTurbo or spending any secrets:
+## Local Tests
 
 ```bash
 python -m unittest discover -s tests -v
