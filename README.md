@@ -5,7 +5,7 @@ Generate vertical Reels, YouTube Shorts, landscape videos, or square videos **10
 ## What You Get
 
 - **Script generation**: Google Gemini (`gemini-2.5-flash`) via your free AI Studio API key
-- **Stock footage**: Pexels HD clips matching your script keywords
+- **Stock footage**: Free HD clips via **Pixabay** (recommended if Pexels signups are paused), **Pexels**, or **Coverr**
 - **Voiceover**: Free Microsoft Edge TTS (English, Hindi, and more)
 - **Subtitles**: Auto-synced Edge subtitles with `BeVietnamPro-Bold.ttf` (English) and `NotoSansDevanagari-Regular.ttf` (Hindi)
 - **Background music**: Built-in royalty-free tracks (`--bgm-type random`)
@@ -27,22 +27,25 @@ Generate vertical Reels, YouTube Shorts, landscape videos, or square videos **10
 ## Step 1: Get Two Free API Keys
 
 1. **`GEMINI_API_KEY`** — Create a free key at [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. **`PEXELS_API_KEY`** — Sign up and grab a free API key at [Pexels API](https://www.pexels.com/api/).
+2. **One free stock-video key** (add whichever one you have):
+   - **`PIXABAY_API_KEY`** *(recommended — instant free key)* — Sign in at [Pixabay API Docs](https://pixabay.com/api/docs/) and copy the key shown under **Parameters → `key`**.
+   - **`PEXELS_API_KEY`** — From [Pexels API](https://www.pexels.com/api/) *(note: Pexels occasionally pauses new key issuance)*.
+   - **`COVERR_API_KEY`** — From [Coverr Developers](https://coverr.co/developers?ctx=header_navigation).
 
 > [!TIP]
-> You can pass multiple Pexels keys separated by commas (e.g., `key1,key2`) in `PEXELS_API_KEY` — `generate_config.py` splits them into `pexels_api_keys` for automatic key rotation.
+> You can pass multiple keys separated by commas (e.g., `key1,key2`) in any stock-video secret — `generate_config.py` splits them into the matching key list for automatic rotation. If more than one provider secret is set, priority order is `pexels` → `pixabay` → `coverr`.
 
 ## Step 2: Add GitHub Secrets
 
 Push this folder to a GitHub repository (public repos get unlimited free GitHub Actions minutes; private repos get 2,000 free minutes/month).
 
-Then add both secrets:
+Then add your secrets:
 
 1. Open your repository on GitHub.
 2. Go to **Settings** → **Secrets and variables** → **Actions**.
 3. Click **New repository secret** and add:
    - Name: `GEMINI_API_KEY` → Value: your Gemini API key
-   - Name: `PEXELS_API_KEY` → Value: your Pexels API key
+   - Name: `PIXABAY_API_KEY` *(or `PEXELS_API_KEY` / `COVERR_API_KEY`)* → Value: your stock video API key
 
 Never commit `config.toml` or paste API keys into workflow files.
 
