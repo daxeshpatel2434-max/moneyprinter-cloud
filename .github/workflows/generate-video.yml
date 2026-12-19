@@ -55,13 +55,15 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "::error::Missing repository secret GEMINI_API_KEY. Add it in Settings -> Secrets and variables -> Actions."
             exit 1
           fi
-          if [ -z "$PEXELS_API_KEY" ]; then
-            echo "::error::Missing repository secret PEXELS_API_KEY. Add it in Settings -> Secrets and variables -> Actions."
+          if [ -z "$PEXELS_API_KEY" ] && [ -z "$PIXABAY_API_KEY" ] && [ -z "$COVERR_API_KEY" ]; then
+            echo "::error::Missing stock video secret. Add PIXABAY_API_KEY (recommended), PEXELS_API_KEY, or COVERR_API_KEY in Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
@@ -102,9 +104,12 @@ jobs:
           uv sync --frozen --python 3.11
 
       - name: Generate config.toml from GitHub Secrets
+        id: config
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
         run: |
           python3 scripts/generate_config.py \
             --template "$MPT_DIR/config.example.toml" \
@@ -123,13 +128,15 @@ jobs:
           VIDEO_LANGUAGE: ${{ inputs.video_language }}
           VOICE_NAME: ${{ inputs.voice_name }}
           VIDEO_ASPECT: ${{ inputs.video_aspect }}
+          VIDEO_SOURCE: ${{ steps.config.outputs.video_source }}
         run: |
           python3 scripts/run_generator.py \
             --mpt-dir "$MPT_DIR" \
             --video-topic "$VIDEO_TOPIC" \
             --video-language "$VIDEO_LANGUAGE" \
             --voice-name "$VOICE_NAME" \
-            --video-aspect "$VIDEO_ASPECT"
+            --video-aspect "$VIDEO_ASPECT" \
+            --video-source "$VIDEO_SOURCE"
 
       - name: Upload final-1.mp4 artifact
         uses: actions/upload-artifact@v4
