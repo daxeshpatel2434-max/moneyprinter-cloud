@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       video_topic:
-        description: "Topic for the Reel/Short (required)"
+        description: "Topic for the Reel/Short (required unless custom script is in extra_options)"
         required: true
         type: string
       video_language:
@@ -16,10 +16,10 @@ on:
           - "en"
           - "hi"
       voice_name:
-        description: "Edge TTS voice (e.g. en-AU-NatashaNeural-Female or hi-IN-MadhurNeural). Leave blank to auto-match language."
+        description: "Edge TTS voice (blank = auto-match: en-AU-NatashaNeural-Female or hi-IN-MadhurNeural)"
         required: false
         type: string
-        default: "en-AU-NatashaNeural-Female"
+        default: ""
       video_aspect:
         description: "Output video aspect ratio"
         required: true
@@ -29,9 +29,57 @@ on:
           - "9:16"
           - "16:9"
           - "1:1"
+      subtitle_enabled:
+        description: "CC / Captions enabled?"
+        required: true
+        type: choice
+        default: "true"
+        options:
+          - "true"
+          - "false"
+      subtitle_style:
+        description: "Caption style preset"
+        required: true
+        type: choice
+        default: "viral_pop"
+        options:
+          - "viral_pop"
+          - "pill_box"
+          - "clean_sentence"
+      video_transition:
+        description: "Transition between clips"
+        required: true
+        type: choice
+        default: "fade-in"
+        options:
+          - "fade-in"
+          - "zoom-in"
+          - "shuffle"
+          - "slide-in"
+          - "slide-out"
+          - "zoom-out"
+          - "none"
+      voice_rate:
+        description: "Voice speed (e.g. 1.0, 1.05, 1.15)"
+        required: false
+        type: string
+        default: "1.05"
+      bgm_enabled:
+        description: "Background music enabled?"
+        required: true
+        type: choice
+        default: "true"
+        options:
+          - "true"
+          - "false"
+      extra_options:
+        description: "Optional JSON from Cloud Reels Studio (custom script, colors, pacing, UGC, stop_at)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: generate-video-${{ github.ref }}
@@ -128,20 +176,56 @@ jobs:
           VIDEO_LANGUAGE: ${{ inputs.video_language }}
           VOICE_NAME: ${{ inputs.voice_name }}
           VIDEO_ASPECT: ${{ inputs.video_aspect }}
+          SUBTITLE_ENABLED: ${{ inputs.subtitle_enabled }}
+          SUBTITLE_STYLE: ${{ inputs.subtitle_style }}
+          VIDEO_TRANSITION: ${{ inputs.video_transition }}
+          VOICE_RATE: ${{ inputs.voice_rate }}
+          BGM_ENABLED: ${{ inputs.bgm_enabled }}
+          EXTRA_OPTIONS: ${{ inputs.extra_options }}
           VIDEO_SOURCE: ${{ steps.config.outputs.video_source }}
         run: |
           python3 scripts/run_generator.py \
             --mpt-dir "$MPT_DIR" \
+            --repo-root "$GITHUB_WORKSPACE" \
             --video-topic "$VIDEO_TOPIC" \
             --video-language "$VIDEO_LANGUAGE" \
             --voice-name "$VOICE_NAME" \
             --video-aspect "$VIDEO_ASPECT" \
-            --video-source "$VIDEO_SOURCE"
+            --video-source "$VIDEO_SOURCE" \
+            --subtitle-enabled "$SUBTITLE_ENABLED" \
+            --subtitle-style "$SUBTITLE_STYLE" \
+            --video-transition "$VIDEO_TRANSITION" \
+            --voice-rate "$VOICE_RATE" \
+            --bgm-enabled "$BGM_ENABLED" \
+            --extra-options "$EXTRA_OPTIONS"
 
       - name: Upload final-1.mp4 artifact
+        if: steps.render.outputs.stop_at == 'video'
         uses: actions/upload-artifact@v4
         with:
           name: reel-${{ github.run_number }}
           path: MoneyPrinterTurbo/storage/tasks/*/final-1.mp4
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish MP4 to GitHub Release for direct Studio preview
+        if: steps.render.outputs.stop_at == 'video'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIDEO_PATH: ${{ steps.render.outputs.video_path }}
+          VIDEO_TOPIC: ${{ inputs.video_topic }}
+          VIDEO_LANGUAGE: ${{ inputs.video_language }}
+          VIDEO_ASPECT: ${{ inputs.video_aspect }}
+          SUBTITLE_ENABLED: ${{ inputs.subtitle_enabled }}
+          SUBTITLE_STYLE: ${{ inputs.subtitle_style }}
+          VIDEO_TRANSITION: ${{ inputs.video_transition }}
+          VIDEO_SIZE_MB: ${{ steps.render.outputs.video_size_mb }}
+        run: |
+          TAG="reel-${{ github.run_number }}"
+          NOTES=$(printf "Topic: %s\nLanguage: %s\nAspect: %s\nCC: %s (%s)\nTransition: %s\nSize: %s MB" \
+            "$VIDEO_TOPIC" "$VIDEO_LANGUAGE" "$VIDEO_ASPECT" "$SUBTITLE_ENABLED" "$SUBTITLE_STYLE" "$VIDEO_TRANSITION" "$VIDEO_SIZE_MB")
+          gh release create "$TAG" "$VIDEO_PATH#final-1.mp4" \
+            --title "Reel #${{ github.run_number }}: ${VIDEO_TOPIC:0:80}" \
+            --notes "$NOTES" \
+            --target "${{ github.sha }}"
+          echo "Published streamable MP4 release: $TAG"
