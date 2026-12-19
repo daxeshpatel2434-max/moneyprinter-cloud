@@ -3,8 +3,8 @@
 
 Invokes `uv run python cli.py` inside the cloned MoneyPrinterTurbo directory
 with Edge TTS narration, subtitles enabled (using a Devanagari-capable font
-for Hindi), and random built-in background music. Copies or locates the
-generated `final-1.mp4` for GitHub Actions artifact upload.
+for Hindi), and random built-in background music. Auto-detects the configured
+stock video provider (`pexels`, `pixabay`, or `coverr`) from `config.toml`.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -31,6 +32,8 @@ LANGUAGE_DEFAULTS = {
     },
 }
 
+ALLOWED_VIDEO_SOURCES = ("pexels", "pixabay", "coverr")
+
 
 def resolve_font(mpt_dir: Path, language: str) -> str:
     """Pick the best bundled subtitle font for the chosen language."""
@@ -44,6 +47,24 @@ def resolve_font(mpt_dir: Path, language: str) -> str:
     return ""
 
 
+def detect_video_source(mpt_dir: Path, explicit_source: str = "") -> str:
+    """Read video_source from config.toml unless explicitly overridden."""
+    source = explicit_source.strip().lower()
+    if source:
+        if source not in ALLOWED_VIDEO_SOURCES:
+            raise ValueError(f"Unsupported video source: {source}")
+        return source
+
+    config_path = mpt_dir / "config.toml"
+    if config_path.is_file():
+        data = tomllib.loads(config_path.read_text(encoding="utf-8-sig"))
+        configured = str(data.get("app", {}).get("video_source", "")).strip().lower()
+        if configured in ALLOWED_VIDEO_SOURCES:
+            return configured
+
+    return "pexels"
+
+
 def build_cli_command(
     *,
     mpt_dir: Path,
@@ -52,12 +73,14 @@ def build_cli_command(
     video_language: str,
     voice_name: str,
     video_aspect: str,
+    video_source: str = "",
 ) -> list[str]:
     """Build the `uv run python cli.py ...` command list."""
     lang_cfg = LANGUAGE_DEFAULTS.get(video_language, LANGUAGE_DEFAULTS["en"])
     resolved_voice = voice_name.strip() or lang_cfg["voice_name"]
     cli_language = lang_cfg["cli_language"]
     font_name = resolve_font(mpt_dir, video_language)
+    resolved_source = detect_video_source(mpt_dir, video_source)
 
     cmd = [
         "uv",
@@ -72,7 +95,7 @@ def build_cli_command(
         "--video-language",
         cli_language,
         "--video-source",
-        "pexels",
+        resolved_source,
         "--video-aspect",
         video_aspect,
         "--voice-name",
@@ -125,6 +148,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--video-language", choices=["en", "hi"], default="en")
     parser.add_argument("--voice-name", default="")
     parser.add_argument("--video-aspect", choices=["9:16", "16:9", "1:1"], default="9:16")
+    parser.add_argument("--video-source", default="")
     parser.add_argument("--output-file", type=Path, default=None)
     parser.add_argument(
         "--dry-run",
@@ -151,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
         video_language=args.video_language,
         voice_name=args.voice_name,
         video_aspect=args.video_aspect,
+        video_source=args.video_source,
     )
 
     print(f"Task ID: {task_id}")
