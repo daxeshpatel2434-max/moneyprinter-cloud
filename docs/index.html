@@ -397,16 +397,49 @@
 
         <div class="tabs">
           <button type="button" class="tab active" data-mode="stock">AI Stock Footage</button>
-          <button type="button" class="tab" data-mode="ugc">UGC Local Clips</button>
+          <button type="button" class="tab" data-mode="ugc">UGC Photos / Clips</button>
+        </div>
+
+        <div id="stockNote" class="hint" style="background:var(--panel-2);border:1px solid var(--border);padding:10px 12px;border-radius:10px;margin-bottom:12px;">
+          <strong>Important:</strong> Free Stock mode searches <strong>Pixabay</strong> for existing HD clips (it does <em>not</em> generate brand-new AI scenes from text). For exact scenes, either enter short English <strong>Exact Search Keywords</strong> below, or switch to <strong>UGC Photos / Clips</strong> and upload your own photos/videos!
+        </div>
+
+        <div id="videoTermsBox" class="field">
+          <label for="videoTerms">Exact Stock Search Keywords <span class="val">(optional — comma-separated)</span></label>
+          <input id="videoTerms" type="text" placeholder="e.g. black sports car night, racing track drift, spinning car wheels" />
+          <div class="hint" style="margin-top:4px;">When filled, Pixabay searches these exact words instead of letting Gemini guess.</div>
         </div>
 
         <div id="ugcBox" class="field hidden">
           <label>
-            <span>Clips in <code>assets/ugc/</code></span>
-            <a id="ugcUploadLink" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Upload clips</a>
+            <span>Your UGC Photos &amp; Videos (<code>assets/ugc/</code>)</span>
+            <a id="ugcUploadLink" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Open GitHub folder</a>
           </label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <input id="ugcFileInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple style="flex:1;min-width:180px;background:var(--panel-2);border:1px dashed var(--accent);border-radius:10px;padding:8px;color:var(--text);font-size:12px;" />
+            <button type="button" class="btn btn-sm" id="uploadUgcBtn">Upload to Repo</button>
+          </div>
+          <div id="ugcUploadStatus" class="hint" style="margin-bottom:8px;">
+            Direct upload needs your token to include <strong>Contents: Read and write</strong>. Otherwise click <strong>Open GitHub folder</strong> to drag &amp; drop files.
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="imageMotion">Photo Motion</label>
+              <select id="imageMotion">
+                <option value="zoom">Smooth Zoom (Ken Burns)</option>
+                <option value="static">Static (no zoom)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="concatMode">Clip / Photo Order</label>
+              <select id="concatMode">
+                <option value="sequential">Sequential (exact order)</option>
+                <option value="random">Random shuffle</option>
+              </select>
+            </div>
+          </div>
           <div id="ugcList" class="ugc-list">
-            <div class="hint">Loading clips from GitHub...</div>
+            <div class="hint">Loading files from GitHub...</div>
           </div>
         </div>
 
@@ -676,8 +709,16 @@
       previewText: document.getElementById("previewText"),
       aspectLabel: document.getElementById("aspectLabel"),
       gallery: document.getElementById("gallery"),
+      stockNote: document.getElementById("stockNote"),
+      videoTermsBox: document.getElementById("videoTermsBox"),
+      videoTerms: document.getElementById("videoTerms"),
       ugcBox: document.getElementById("ugcBox"),
       ugcList: document.getElementById("ugcList"),
+      ugcFileInput: document.getElementById("ugcFileInput"),
+      uploadUgcBtn: document.getElementById("uploadUgcBtn"),
+      ugcUploadStatus: document.getElementById("ugcUploadStatus"),
+      imageMotion: document.getElementById("imageMotion"),
+      concatMode: document.getElementById("concatMode"),
     };
 
     let sourceMode = "stock";
@@ -702,6 +743,8 @@
         btn.classList.add("active");
         sourceMode = btn.dataset.mode;
         els.ugcBox.classList.toggle("hidden", sourceMode !== "ugc");
+        els.stockNote.classList.toggle("hidden", sourceMode === "ugc");
+        els.videoTermsBox.classList.toggle("hidden", sourceMode === "ugc");
         if (sourceMode === "ugc") loadUgcFiles();
         updatePreview();
       });
@@ -781,6 +824,9 @@
       const extra = {
         video_script: els.customScript.value.trim(),
         video_script_prompt: els.scriptPrompt.value.trim(),
+        video_terms: sourceMode === "stock" ? els.videoTerms.value.trim() : "",
+        image_motion: els.imageMotion.value,
+        video_concat_mode: sourceMode === "ugc" ? els.concatMode.value : "random",
         video_clip_duration: Number(els.clipDuration.value),
         subtitle_position: els.position.value,
         font_size: Number(els.fontSize.value),
@@ -822,6 +868,73 @@
       const payload = buildPayload();
       await navigator.clipboard.writeText(payload.inputs.extra_options);
       showStatus("Copied <code>extra_options</code> JSON! You can paste it into GitHub Actions -> Run workflow.", "ok");
+    });
+
+    async function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+        reader.onerror = () => reject(reader.error || new Error("Read failed"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    els.uploadUgcBtn.addEventListener("click", async () => {
+      const token = els.token.value.trim();
+      const files = Array.from(els.ugcFileInput.files || []);
+      if (!files.length) {
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">Select one or more photos/videos first.</span>`;
+        return;
+      }
+      if (!token) {
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--warn);">Paste your GitHub token in Section 3 (needs <strong>Contents: Read and write</strong>), or click <strong>Open GitHub folder</strong> above.</span>`;
+        return;
+      }
+      els.uploadUgcBtn.disabled = true;
+      let uploaded = 0;
+      try {
+        for (const file of files) {
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          if (file.size > 24 * 1024 * 1024) {
+            throw new Error(`${file.name} is over 24 MB. Upload larger clips via Open GitHub folder.`);
+          }
+          els.ugcUploadStatus.textContent = `Uploading ${safeName}...`;
+          const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
+          let sha = undefined;
+          const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
+          if (check.ok) {
+            const existing = await check.json();
+            sha = existing.sha;
+          }
+          const content = await fileToBase64(file);
+          const putRes = await fetch(apiUrl, {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              message: `Upload UGC asset ${safeName}`,
+              content,
+              branch: "main",
+              ...(sha ? { sha } : {}),
+            }),
+          });
+          if (!putRes.ok) {
+            const body = await putRes.text();
+            throw new Error(`Upload failed (${putRes.status}). Make sure token has Contents: Read and write. ${body.slice(0, 120)}`);
+          }
+          uploaded += 1;
+        }
+        els.ugcFileInput.value = "";
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--ok);">Uploaded ${uploaded} file(s) to <code>assets/ugc/</code>!</span>`;
+        await loadUgcFiles();
+      } catch (err) {
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">${escapeHtml(err.message)}</span>`;
+      } finally {
+        els.uploadUgcBtn.disabled = false;
+      }
     });
 
     async function loadUgcFiles() {
