@@ -1,0 +1,140 @@
+name: Generate Reel/Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_topic:
+        description: "Topic for the Reel/Short (required)"
+        required: true
+        type: string
+      video_language:
+        description: "Script & subtitle language"
+        required: true
+        type: choice
+        default: "en"
+        options:
+          - "en"
+          - "hi"
+      voice_name:
+        description: "Edge TTS voice (e.g. en-AU-NatashaNeural-Female or hi-IN-MadhurNeural). Leave blank to auto-match language."
+        required: false
+        type: string
+        default: "en-AU-NatashaNeural-Female"
+      video_aspect:
+        description: "Output video aspect ratio"
+        required: true
+        type: choice
+        default: "9:16"
+        options:
+          - "9:16"
+          - "16:9"
+          - "1:1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generate-video-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render-video:
+    name: Render Reel on Ubuntu Cloud Runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      MPT_DIR: ${{ github.workspace }}/MoneyPrinterTurbo
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required GitHub Secrets
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Missing repository secret GEMINI_API_KEY. Add it in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ -z "$PEXELS_API_KEY" ]; then
+            echo "::error::Missing repository secret PEXELS_API_KEY. Add it in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Install system dependencies (FFmpeg, ImageMagick)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg imagemagick
+          ffmpeg -version | head -n 1
+          convert -version | head -n 1 || magick -version | head -n 1
+
+      - name: Patch ImageMagick policy.xml for MoviePy text rendering
+        run: |
+          for policy in /etc/ImageMagick-*/policy.xml; do
+            if [ -f "$policy" ]; then
+              echo "Patching $policy"
+              sudo sed -i 's/rights="none" pattern="@\*"/rights="read|write" pattern="@*"/g' "$policy"
+              sudo sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/g' "$policy"
+            fi
+          done
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+
+      - name: Clone MoneyPrinterTurbo
+        run: |
+          git clone --depth 1 https://github.com/harry0703/MoneyPrinterTurbo.git "$MPT_DIR"
+
+      - name: Install MoneyPrinterTurbo dependencies with uv
+        working-directory: ${{ env.MPT_DIR }}
+        run: |
+          uv sync --frozen --python 3.11
+
+      - name: Generate config.toml from GitHub Secrets
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          python3 scripts/generate_config.py \
+            --template "$MPT_DIR/config.example.toml" \
+            --output "$MPT_DIR/config.toml" \
+            --gemini-model "gemini-2.5-flash"
+
+      - name: Inspect MoneyPrinterTurbo CLI options
+        working-directory: ${{ env.MPT_DIR }}
+        run: |
+          uv run --frozen python cli.py --help
+
+      - name: Render video headlessly
+        id: render
+        env:
+          VIDEO_TOPIC: ${{ inputs.video_topic }}
+          VIDEO_LANGUAGE: ${{ inputs.video_language }}
+          VOICE_NAME: ${{ inputs.voice_name }}
+          VIDEO_ASPECT: ${{ inputs.video_aspect }}
+        run: |
+          python3 scripts/run_generator.py \
+            --mpt-dir "$MPT_DIR" \
+            --video-topic "$VIDEO_TOPIC" \
+            --video-language "$VIDEO_LANGUAGE" \
+            --voice-name "$VOICE_NAME" \
+            --video-aspect "$VIDEO_ASPECT"
+
+      - name: Upload final-1.mp4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel-${{ github.run_number }}
+          path: MoneyPrinterTurbo/storage/tasks/*/final-1.mp4
+          if-no-files-found: error
+          retention-days: 14
