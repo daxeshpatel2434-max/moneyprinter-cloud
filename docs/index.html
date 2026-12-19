@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud Reels Studio</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --panel: #131724;
+      --panel-2: #1a2033;
+      --border: #262e48;
+      --text: #f3f5fc;
+      --muted: #9aa4c2;
+      --accent: #7c5cff;
+      --accent-2: #22d3ee;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #1b1640 0%, var(--bg) 48%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 13, 20, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .layout {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+      gap: 20px;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: 0.15s ease;
+    }
+    .tab.active {
+      border-color: var(--accent);
+      background: rgba(124, 92, 255, 0.18);
+      color: #fff;
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5f0;
+      margin-bottom: 6px;
+    }
+    label span.val {
+      color: var(--accent-2);
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(124, 92, 255, 0.25);
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    input[type="color"] {
+      width: 100%;
+      height: 38px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 10px;
+      padding: 2px;
+      cursor: pointer;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .switch-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      width: 100%;
+      padding: 14px 18px;
+      font-size: 15px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), #4f8cff);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(124, 92, 255, 0.3);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .hint a { color: var(--accent-2); }
+    .preview-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 4px;
+    }
+    .phone-frame {
+      position: relative;
+      width: 240px;
+      aspect-ratio: 9 / 16;
+      border-radius: 22px;
+      border: 2px solid #2e385a;
+      overflow: hidden;
+      background: linear-gradient(160deg, #1b2845 0%, #3a1c71 55%, #0f172a 100%);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      transition: aspect-ratio 0.25s ease, width 0.25s ease;
+    }
+    .phone-frame.ratio-16-9 {
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 16 / 9;
+    }
+    .phone-frame.ratio-1-1 {
+      width: 290px;
+      aspect-ratio: 1 / 1;
+    }
+    .preview-glow {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 25%, rgba(34, 211, 238, 0.28), transparent 55%),
+                  radial-gradient(circle at 80% 75%, rgba(124, 92, 255, 0.35), transparent 55%);
+    }
+    .preview-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      color: #e2e8f0;
+    }
+    .preview-caption {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      text-align: center;
+      font-weight: 800;
+      line-height: 1.25;
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .preview-caption span {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 8px;
+    }
+    @keyframes pop {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.09); }
+    }
+    .pop-anim span { animation: pop 1.4s ease-in-out infinite; }
+    .status-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .status-box.show { display: block; }
+    .status-box.ok { border-color: rgba(34, 197, 94, 0.5); }
+    .status-box.err { border-color: rgba(239, 68, 68, 0.5); }
+    .status-box.warn { border-color: rgba(245, 158, 11, 0.5); }
+    .ugc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .ugc-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 14px;
+    }
+    .reel-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .reel-card video {
+      width: 100%;
+      max-height: 310px;
+      background: #000;
+      display: block;
+    }
+    .reel-meta {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .reel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.3;
+    }
+    .reel-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">R</div>
+      <div>
+        <h1>Cloud Reels Studio</h1>
+        <p>100% free cloud rendering via GitHub Actions &amp; MoneyPrinterTurbo</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="badge">Zero PC CPU/GPU</span>
+      <a class="btn btn-sm" id="actionsLink" target="_blank" rel="noopener">Actions</a>
+      <a class="btn btn-sm" id="repoLink" target="_blank" rel="noopener">GitHub Repo</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Column: Controls -->
+    <section>
+      <div class="card">
+        <h2>
+          <span>1. Content &amp; Source</span>
+          <button type="button" class="btn btn-sm" id="hookPresetBtn">Add Viral Hook Prompt</button>
+        </h2>
+
+        <div class="tabs">
+          <button type="button" class="tab active" data-mode="stock">AI Stock Footage</button>
+          <button type="button" class="tab" data-mode="ugc">UGC Local Clips</button>
+        </div>
+
+        <div id="ugcBox" class="field hidden">
+          <label>
+            <span>Clips in <code>assets/ugc/</code></span>
+            <a id="ugcUploadLink" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Upload clips</a>
+          </label>
+          <div id="ugcList" class="ugc-list">
+            <div class="hint">Loading clips from GitHub...</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="videoTopic">Video Topic *</label>
+          <input id="videoTopic" type="text" placeholder="e.g. 5 mind-blowing facts about the ocean" />
+        </div>
+
+        <div class="field">
+          <label for="customScript">Custom Script <span class="val">(optional — overrides AI)</span></label>
+          <textarea id="customScript" placeholder="Paste your own exact voiceover script here, or leave blank for Gemini AI..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="scriptPrompt">AI Script Style Instructions <span class="val">(optional)</span></label>
+          <input id="scriptPrompt" type="text" placeholder="e.g. Start with a strong hook, keep under 45 seconds, end with a question" />
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="videoLanguage">Language</label>
+            <select id="videoLanguage">
+              <option value="en">English (en)</option>
+              <option value="hi">Hindi (hi)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="voiceName">Edge TTS Voice</label>
+            <select id="voiceName">
+              <option value="">Auto-match language</option>
+              <option value="en-AU-NatashaNeural-Female">Natasha (EN-AU Female)</option>
+              <option value="en-US-AvaMultilingualNeural-Female">Ava (EN-US Female)</option>
+              <option value="en-US-AndrewMultilingualNeural-Male">Andrew (EN-US Male)</option>
+              <option value="hi-IN-MadhurNeural">Madhur (HI-IN Male)</option>
+              <option value="hi-IN-SwaraNeural">Swara (HI-IN Female)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="videoAspect">Aspect Ratio</label>
+            <select id="videoAspect">
+              <option value="9:16">9:16 (Reels/Shorts)</option>
+              <option value="16:9">16:9 (YouTube)</option>
+              <option value="1:1">1:1 (Square)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>2. Captions / CC &amp; Visual Quality</span></h2>
+
+        <div class="switch-row">
+          <div>
+            <strong>Enable CC / Subtitles</strong>
+            <div class="hint">Turn off to export a completely clean video with zero text.</div>
+          </div>
+          <input type="checkbox" id="subtitleEnabled" checked />
+        </div>
+
+        <div id="captionControls">
+          <div class="grid-2">
+            <div class="field">
+              <label for="subtitleStyle">Caption Style Preset</label>
+              <select id="subtitleStyle">
+                <option value="viral_pop">Viral Pop (word-by-word + bounce)</option>
+                <option value="pill_box">Pill Box (dark rounded background)</option>
+                <option value="clean_sentence">Clean Sentence (classic)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="subtitlePosition">Caption Position</label>
+              <select id="subtitlePosition">
+                <option value="two_thirds_bottom">Two-thirds bottom (Reels safe)</option>
+                <option value="center">Center</option>
+                <option value="bottom">Bottom</option>
+                <option value="top">Top</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="textColor">Text Color</label>
+              <input id="textColor" type="color" value="#FFFFFF" />
+            </div>
+            <div class="field">
+              <label for="fontSize">Font Size <span class="val" id="fontSizeVal">72px</span></label>
+              <input id="fontSize" type="range" min="36" max="110" step="2" value="72" />
+            </div>
+            <div class="field">
+              <label for="strokeWidth">Outline <span class="val" id="strokeWidthVal">2.5</span></label>
+              <input id="strokeWidth" type="range" min="0" max="6" step="0.5" value="2.5" />
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <span>Rounded background pill behind captions</span>
+            <input type="checkbox" id="bgPill" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="videoTransition">Transition</label>
+            <select id="videoTransition">
+              <option value="fade-in">Fade In</option>
+              <option value="zoom-in">Zoom In</option>
+              <option value="shuffle">Shuffle</option>
+              <option value="slide-in">Slide In</option>
+              <option value="slide-out">Slide Out</option>
+              <option value="zoom-out">Zoom Out</option>
+              <option value="none">None (hard cut)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="clipDuration">Clip Pacing <span class="val" id="clipDurationVal">3s</span></label>
+            <input id="clipDuration" type="range" min="2" max="6" step="1" value="3" />
+          </div>
+          <div class="field">
+            <label for="voiceRate">Voice Speed <span class="val" id="voiceRateVal">1.05x</span></label>
+            <input id="voiceRate" type="range" min="0.8" max="1.4" step="0.05" value="1.05" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="switch-row">
+            <span>Background Music</span>
+            <input type="checkbox" id="bgmEnabled" checked />
+          </div>
+          <div class="switch-row">
+            <span>Match clips to script order</span>
+            <input type="checkbox" id="matchMaterials" checked />
+          </div>
+        </div>
+
+        <div class="field" id="bgmVolWrap">
+          <label for="bgmVolume">Music Volume <span class="val" id="bgmVolumeVal">0.18</span></label>
+          <input id="bgmVolume" type="range" min="0" max="0.5" step="0.02" value="0.18" />
+        </div>
+
+        <div class="field">
+          <label for="stopAt">Output Mode</label>
+          <select id="stopAt">
+            <option value="video">Full HD Reel (MP4 + direct preview, ~4–5 min)</option>
+            <option value="script">Quick Script Preview Only (~10 sec)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>3. Direct Cloud Trigger</span></h2>
+        <div class="field">
+          <label for="ghToken">
+            <span>GitHub Fine-Grained Token <span class="val">(saved only in your browser)</span></span>
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Create token</a>
+          </label>
+          <input id="ghToken" type="password" placeholder="github_pat_... (needs Actions: Read & write on this repo)" />
+          <div class="hint" style="margin-top:6px;">
+            Your <code>GEMINI_API_KEY</code> and <code>PIXABAY_API_KEY</code> stay safely inside GitHub Secrets — never in this page.
+            This optional token only lets this button trigger <strong>Generate Reel/Short</strong> directly.
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="generateBtn">Generate on Cloud</button>
+
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="copyJsonBtn">Copy extra_options JSON</button>
+          <a class="btn btn-sm" id="openWorkflowBtn" target="_blank" rel="noopener">Open in GitHub Actions</a>
+        </div>
+
+        <div id="statusBox" class="status-box"></div>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Preview & Gallery -->
+    <aside>
+      <div class="card">
+        <h2>
+          <span>Live Style Preview</span>
+          <span class="val" id="aspectLabel" style="color:var(--accent-2);font-size:12px;">9:16</span>
+        </h2>
+        <div class="preview-wrap">
+          <div class="phone-frame" id="phoneFrame">
+            <div class="preview-glow"></div>
+            <div class="preview-tag" id="previewTag">CC ON • viral_pop</div>
+            <div class="preview-caption pop-anim" id="previewCaption">
+              <span id="previewText">Space is completely silent</span>
+            </div>
+          </div>
+        </div>
+        <div class="hint" style="text-align:center;margin-top:8px;">
+          Instant preview of your caption style, color, size &amp; aspect ratio before cloud rendering.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Rendered Reels (Direct Preview)</span>
+          <button type="button" class="btn btn-sm" id="refreshGalleryBtn">Refresh</button>
+        </h2>
+        <div id="gallery" class="gallery-grid">
+          <div class="hint">Loading published Reels from GitHub Releases...</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const DEFAULT_OWNER = "daxeshpatel2434-max";
+    const DEFAULT_REPO = "moneyprinter-cloud";
+    const WORKFLOW_FILE = "generate-video.yml";
+
+    function detectRepo() {
+      const host = location.hostname;
+      if (host.endsWith(".github.io")) {
+        const owner = host.split(".")[0];
+        const parts = location.pathname.split("/").filter(Boolean);
+        if (owner && parts.length > 0) return { owner, repo: parts[0] };
+      }
+      return { owner: DEFAULT_OWNER, repo: DEFAULT_REPO };
+    }
+
+    const { owner, repo } = detectRepo();
+    const REPO_URL = `https://github.com/${owner}/${repo}`;
+    const WORKFLOW_URL = `${REPO_URL}/actions/workflows/${WORKFLOW_FILE}`;
+
+    document.getElementById("repoLink").href = REPO_URL;
+    document.getElementById("actionsLink").href = `${REPO_URL}/actions`;
+    document.getElementById("openWorkflowBtn").href = WORKFLOW_URL;
+    document.getElementById("ugcUploadLink").href = `${REPO_URL}/upload/main/assets/ugc`;
+
+    const els = {
+      topic: document.getElementById("videoTopic"),
+      customScript: document.getElementById("customScript"),
+      scriptPrompt: document.getElementById("scriptPrompt"),
+      language: document.getElementById("videoLanguage"),
+      voice: document.getElementById("voiceName"),
+      aspect: document.getElementById("videoAspect"),
+      ccEnabled: document.getElementById("subtitleEnabled"),
+      ccControls: document.getElementById("captionControls"),
+      style: document.getElementById("subtitleStyle"),
+      position: document.getElementById("subtitlePosition"),
+      textColor: document.getElementById("textColor"),
+      fontSize: document.getElementById("fontSize"),
+      fontSizeVal: document.getElementById("fontSizeVal"),
+      strokeWidth: document.getElementById("strokeWidth"),
+      strokeWidthVal: document.getElementById("strokeWidthVal"),
+      bgPill: document.getElementById("bgPill"),
+      transition: document.getElementById("videoTransition"),
+      clipDuration: document.getElementById("clipDuration"),
+      clipDurationVal: document.getElementById("clipDurationVal"),
+      voiceRate: document.getElementById("voiceRate"),
+      voiceRateVal: document.getElementById("voiceRateVal"),
+      bgmEnabled: document.getElementById("bgmEnabled"),
+      bgmVolWrap: document.getElementById("bgmVolWrap"),
+      bgmVolume: document.getElementById("bgmVolume"),
+      bgmVolumeVal: document.getElementById("bgmVolumeVal"),
+      matchMaterials: document.getElementById("matchMaterials"),
+      stopAt: document.getElementById("stopAt"),
+      token: document.getElementById("ghToken"),
+      generateBtn: document.getElementById("generateBtn"),
+      copyJsonBtn: document.getElementById("copyJsonBtn"),
+      statusBox: document.getElementById("statusBox"),
+      phoneFrame: document.getElementById("phoneFrame"),
+      previewTag: document.getElementById("previewTag"),
+      previewCaption: document.getElementById("previewCaption"),
+      previewText: document.getElementById("previewText"),
+      aspectLabel: document.getElementById("aspectLabel"),
+      gallery: document.getElementById("gallery"),
+      ugcBox: document.getElementById("ugcBox"),
+      ugcList: document.getElementById("ugcList"),
+    };
+
+    let sourceMode = "stock";
+    let pollTimer = null;
+
+    els.token.value = localStorage.getItem("crs_gh_token") || "";
+    els.token.addEventListener("input", () => {
+      const val = els.token.value.trim();
+      if (val) localStorage.setItem("crs_gh_token", val);
+      else localStorage.removeItem("crs_gh_token");
+    });
+
+    const PRESETS = {
+      viral_pop: { pos: "two_thirds_bottom", size: 72, stroke: 2.5, bg: false, color: "#FFFFFF" },
+      pill_box: { pos: "two_thirds_bottom", size: 58, stroke: 1.0, bg: true, color: "#FFFFFF" },
+      clean_sentence: { pos: "bottom", size: 56, stroke: 1.8, bg: false, color: "#FFFFFF" },
+    };
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        sourceMode = btn.dataset.mode;
+        els.ugcBox.classList.toggle("hidden", sourceMode !== "ugc");
+        if (sourceMode === "ugc") loadUgcFiles();
+        updatePreview();
+      });
+    });
+
+    document.getElementById("hookPresetBtn").addEventListener("click", () => {
+      els.scriptPrompt.value =
+        "Start with an irresistible 2-second hook. Use short, punchy sentences under 45 seconds total. End with a curiosity-driven CTA.";
+    });
+
+    els.style.addEventListener("change", () => {
+      const p = PRESETS[els.style.value];
+      if (!p) return;
+      els.position.value = p.pos;
+      els.fontSize.value = p.size;
+      els.strokeWidth.value = p.stroke;
+      els.bgPill.checked = p.bg;
+      els.textColor.value = p.color;
+      updatePreview();
+    });
+
+    [
+      els.language, els.aspect, els.ccEnabled, els.style, els.position,
+      els.textColor, els.fontSize, els.strokeWidth, els.bgPill,
+      els.transition, els.clipDuration, els.voiceRate, els.bgmEnabled,
+      els.bgmVolume,
+    ].forEach((el) => el.addEventListener("input", updatePreview));
+
+    function updatePreview() {
+      els.fontSizeVal.textContent = `${els.fontSize.value}px`;
+      els.strokeWidthVal.textContent = els.strokeWidth.value;
+      els.clipDurationVal.textContent = `${els.clipDuration.value}s`;
+      els.voiceRateVal.textContent = `${Number(els.voiceRate.value).toFixed(2)}x`;
+      els.bgmVolumeVal.textContent = Number(els.bgmVolume.value).toFixed(2);
+      els.bgmVolWrap.classList.toggle("hidden", !els.bgmEnabled.checked);
+      els.ccControls.classList.toggle("hidden", !els.ccEnabled.checked);
+
+      const aspect = els.aspect.value;
+      els.aspectLabel.textContent = aspect;
+      els.phoneFrame.className = "phone-frame" + (aspect === "16:9" ? " ratio-16-9" : aspect === "1:1" ? " ratio-1-1" : "");
+
+      const isHindi = els.language.value === "hi";
+      els.previewText.textContent = isHindi ? "अंतरिक्ष पूरी तरह शांत है" : (els.style.value === "viral_pop" ? "SILENT" : "Space is completely silent");
+
+      const ccOn = els.ccEnabled.checked;
+      els.previewTag.textContent = ccOn
+        ? `CC ON • ${els.style.value} • ${els.transition.value}`
+        : `CC OFF • Clean Video • ${els.transition.value}`;
+
+      els.previewCaption.classList.toggle("hidden", !ccOn);
+      if (!ccOn) return;
+
+      els.previewCaption.classList.toggle("pop-anim", els.style.value === "viral_pop");
+      const posMap = {
+        top: { top: "14%", bottom: "auto", transform: "none" },
+        center: { top: "50%", bottom: "auto", transform: "translateY(-50%)" },
+        two_thirds_bottom: { top: "auto", bottom: "22%", transform: "none" },
+        bottom: { top: "auto", bottom: "9%", transform: "none" },
+      };
+      const pos = posMap[els.position.value] || posMap.two_thirds_bottom;
+      els.previewCaption.style.top = pos.top;
+      els.previewCaption.style.bottom = pos.bottom;
+      els.previewCaption.style.transform = pos.transform;
+
+      const scale = aspect === "16:9" ? 0.34 : 0.31;
+      els.previewText.style.fontSize = `${Math.round(Number(els.fontSize.value) * scale)}px`;
+      els.previewText.style.color = els.textColor.value;
+      els.previewText.style.background = els.bgPill.checked ? "rgba(0,0,0,0.72)" : "transparent";
+      const sw = Number(els.strokeWidth.value);
+      els.previewText.style.textShadow = sw > 0
+        ? `0 0 ${Math.max(2, sw * 2)}px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.85)`
+        : "none";
+    }
+
+    function buildPayload() {
+      const selectedUgc = Array.from(document.querySelectorAll(".ugc-check:checked")).map((c) => c.value);
+      const extra = {
+        video_script: els.customScript.value.trim(),
+        video_script_prompt: els.scriptPrompt.value.trim(),
+        video_clip_duration: Number(els.clipDuration.value),
+        subtitle_position: els.position.value,
+        font_size: Number(els.fontSize.value),
+        text_fore_color: els.textColor.value,
+        stroke_width: Number(els.strokeWidth.value),
+        subtitle_background_enabled: els.bgPill.checked,
+        subtitle_background_color: "#000000",
+        rounded_subtitle_background: els.bgPill.checked,
+        bgm_volume: Number(els.bgmVolume.value),
+        match_materials_to_script: els.matchMaterials.checked,
+        use_ugc: sourceMode === "ugc",
+        ugc_files: selectedUgc,
+        stop_at: els.stopAt.value,
+      };
+      return {
+        ref: "main",
+        inputs: {
+          video_topic: els.topic.value.trim() || "Custom Script Reel",
+          video_language: els.language.value,
+          voice_name: els.voice.value,
+          video_aspect: els.aspect.value,
+          subtitle_enabled: String(els.ccEnabled.checked),
+          subtitle_style: els.style.value,
+          video_transition: els.transition.value,
+          voice_rate: String(Number(els.voiceRate.value).toFixed(2)),
+          bgm_enabled: String(els.bgmEnabled.checked),
+          extra_options: JSON.stringify(extra),
+        },
+        extra,
+      };
+    }
+
+    function showStatus(html, kind = "warn") {
+      els.statusBox.className = `status-box show ${kind}`;
+      els.statusBox.innerHTML = html;
+    }
+
+    els.copyJsonBtn.addEventListener("click", async () => {
+      const payload = buildPayload();
+      await navigator.clipboard.writeText(payload.inputs.extra_options);
+      showStatus("Copied <code>extra_options</code> JSON! You can paste it into GitHub Actions -> Run workflow.", "ok");
+    });
+
+    async function loadUgcFiles() {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc`);
+        if (!res.ok) throw new Error("Unable to read assets/ugc");
+        const items = await res.json();
+        const media = items.filter((f) => /\.(mp4|mov|m4v|webm|jpg|jpeg|png)$/i.test(f.name));
+        if (!media.length) {
+          els.ugcList.innerHTML = `<div class="hint">No clips yet. Click <strong>Upload clips</strong> above to add .mp4 files to <code>assets/ugc/</code>.</div>`;
+          return;
+        }
+        els.ugcList.innerHTML = media.map((f) => `
+          <label class="ugc-item" style="margin:0;cursor:pointer;">
+            <input type="checkbox" class="ugc-check" value="${f.name}" checked />
+            <span>${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)</span>
+          </label>
+        `).join("");
+      } catch {
+        els.ugcList.innerHTML = `<div class="hint">Could not list <code>assets/ugc/</code> right now. Upload .mp4 files there and try again.</div>`;
+      }
+    }
+
+    async function loadGallery() {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=12`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const releases = await res.json();
+        const videos = releases
+          .map((r) => ({ release: r, asset: (r.assets || []).find((a) => a.name.endsWith(".mp4")) }))
+          .filter((x) => x.asset);
+
+        if (!videos.length) {
+          els.gallery.innerHTML = `<div class="hint">No streamable MP4 releases yet. Your next generated Reel will appear right here with an inline video player!</div>`;
+          return;
+        }
+
+        els.gallery.innerHTML = videos.map(({ release, asset }) => `
+          <article class="reel-card">
+            <video controls preload="metadata" src="${asset.browser_download_url}"></video>
+            <div class="reel-meta">
+              <div class="reel-title">${escapeHtml(release.name || release.tag_name)}</div>
+              <div class="reel-sub">${(asset.size / (1024 * 1024)).toFixed(1)} MB • ${new Date(release.published_at).toLocaleDateString()}</div>
+              <div class="pill-row">
+                <a class="btn btn-sm" href="${asset.browser_download_url}" download="${asset.name}">Download MP4</a>
+                <a class="btn btn-sm" href="${release.html_url}" target="_blank" rel="noopener">Release</a>
+              </div>
+            </div>
+          </article>
+        `).join("");
+      } catch (err) {
+        els.gallery.innerHTML = `<div class="hint">Could not load releases (${escapeHtml(err.message)}).</div>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[c]);
+    }
+
+    document.getElementById("refreshGalleryBtn").addEventListener("click", loadGallery);
+
+    els.generateBtn.addEventListener("click", async () => {
+      const token = els.token.value.trim();
+      const payload = buildPayload();
+
+      if (!els.topic.value.trim() && !els.customScript.value.trim()) {
+        showStatus("Enter a <strong>Video Topic</strong> or paste a <strong>Custom Script</strong> first.", "err");
+        return;
+      }
+
+      if (!token) {
+        showStatus(
+          `Add your fine-grained GitHub token above for one-click cloud trigger — or <a href="${WORKFLOW_URL}" target="_blank" rel="noopener">open GitHub Actions</a> and click <strong>Run workflow</strong> manually.`,
+          "warn"
+        );
+        return;
+      }
+
+      els.generateBtn.disabled = true;
+      showStatus("Dispatching workflow on GitHub Actions...", "warn");
+
+      try {
+        const dispatchTime = Date.now() - 5000;
+        const res = await fetch(
+          `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`,
+          {
+            method: "POST",
+            headers: {
+              Accept: "application/vnd.github+json",
+              Authorization: `Bearer ${token}`,
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ref: payload.ref, inputs: payload.inputs }),
+          }
+        );
+
+        if (res.status !== 204) {
+          const text = await res.text();
+          throw new Error(`GitHub API ${res.status}: ${text.slice(0, 180)}`);
+        }
+
+        showStatus("Triggered! Waiting for GitHub Ubuntu runner to pick up the job...", "ok");
+        startPolling(token, dispatchTime);
+      } catch (err) {
+        showStatus(`Failed to trigger workflow: ${escapeHtml(err.message)}`, "err");
+        els.generateBtn.disabled = false;
+      }
+    });
+
+    function startPolling(token, sinceMs) {
+      if (pollTimer) clearInterval(pollTimer);
+      let attempts = 0;
+
+      pollTimer = setInterval(async () => {
+        attempts += 1;
+        if (attempts > 90) {
+          clearInterval(pollTimer);
+          els.generateBtn.disabled = false;
+          return;
+        }
+        try {
+          const res = await fetch(
+            `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=5`,
+            {
+              headers: {
+                Accept: "application/vnd.github+json",
+                Authorization: `Bearer ${token}`,
+              },
+            }
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          const run = (data.workflow_runs || []).find(
+            (r) => new Date(r.created_at).getTime() >= sinceMs
+          );
+          if (!run) return;
+
+          if (run.status === "completed") {
+            clearInterval(pollTimer);
+            els.generateBtn.disabled = false;
+            if (run.conclusion === "success") {
+              showStatus(
+                `Done! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number} succeeded</a>. Refreshing direct preview gallery...`,
+                "ok"
+              );
+              setTimeout(loadGallery, 1500);
+            } else {
+              showStatus(
+                `Run #${run.run_number} ended with <strong>${run.conclusion}</strong>. <a href="${run.html_url}" target="_blank" rel="noopener">Open logs</a>`,
+                "err"
+              );
+            }
+          } else {
+            showStatus(
+              `Cloud render <strong>${run.status}</strong> (Run #${run.run_number}) — <a href="${run.html_url}" target="_blank" rel="noopener">watch live logs</a>`,
+              "warn"
+            );
+          }
+        } catch {
+          // ignore transient poll error
+        }
+      }, 6000);
+    }
+
+    updatePreview();
+    loadGallery();
+  </script>
+</body>
+</html>
