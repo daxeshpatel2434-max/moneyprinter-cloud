@@ -406,7 +406,7 @@
 
         <div id="hfBox" class="field">
           <div class="hint" style="background:rgba(124,92,255,0.12);border:1px solid rgba(124,92,255,0.4);padding:10px 12px;border-radius:10px;margin-bottom:10px;">
-            <strong>Direct Moving AI Video (ZeroGPU Free!):</strong> Calls <strong>LTX-Video</strong> (fallback: <strong>Wan 2.1 Fast</strong>) on Hugging Face free GPUs to generate a <strong>real moving AI clip</strong> from your exact prompt — or animate a UGC photo! Add free secret <code>HF_TOKEN</code> in GitHub Settings → Secrets for higher quota.
+            <strong>Direct Moving AI Video (ZeroGPU Free):</strong> Uses <strong>Wan 2.2</strong> (for Image-to-Video with your UGC photo — much sharper faces &amp; natural motion!) or <strong>Wan 2.1 Fast / LTX-Video</strong> (Text-to-Video). Free shared GPU runs at ~480p–720p (not true 4K).
           </div>
           <div class="grid-2">
             <div class="field" style="margin-bottom:8px;">
@@ -414,12 +414,17 @@
               <input id="hfDuration" type="range" min="2" max="5" step="1" value="4" />
             </div>
             <div class="field" style="margin-bottom:8px;">
-              <label for="hfInputImage">Animate UGC Photo <span class="val">(optional)</span></label>
+              <label for="hfInputImage">Reference Photo for Image-to-Video</label>
               <select id="hfInputImage">
                 <option value="">None (pure Text-to-Video)</option>
               </select>
             </div>
           </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <input id="hfPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="flex:1;min-width:180px;background:var(--panel-2);border:1px dashed var(--accent);border-radius:10px;padding:7px;color:var(--text);font-size:12px;" />
+            <button type="button" class="btn btn-sm" id="uploadHfPhotoBtn">Upload Photo</button>
+          </div>
+          <div id="hfPhotoStatus" class="hint" style="margin-bottom:8px;">Upload your UGC selfie/product photo above to animate it with <strong>Wan 2.2</strong> (requires token with <strong>Contents: Read and write</strong>, or upload via <strong>UGC Photos / Clips → Open GitHub folder</strong>).</div>
           <div class="switch-row" style="margin-bottom:0;">
             <div>
               <strong>Add Voiceover + Captions + Music</strong>
@@ -742,6 +747,9 @@
       hfDuration: document.getElementById("hfDuration"),
       hfDurationVal: document.getElementById("hfDurationVal"),
       hfInputImage: document.getElementById("hfInputImage"),
+      hfPhotoInput: document.getElementById("hfPhotoInput"),
+      uploadHfPhotoBtn: document.getElementById("uploadHfPhotoBtn"),
+      hfPhotoStatus: document.getElementById("hfPhotoStatus"),
       hfAddVoiceover: document.getElementById("hfAddVoiceover"),
       stockNote: document.getElementById("stockNote"),
       videoTermsBox: document.getElementById("videoTermsBox"),
@@ -919,26 +927,26 @@
       });
     }
 
-    els.uploadUgcBtn.addEventListener("click", async () => {
+    async function uploadFilesToUgc(files, statusEl, btnEl, selectLastImage = false) {
       const token = els.token.value.trim();
-      const files = Array.from(els.ugcFileInput.files || []);
       if (!files.length) {
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">Select one or more photos/videos first.</span>`;
+        statusEl.innerHTML = `<span style="color:var(--err);">Select one or more photos/videos first.</span>`;
         return;
       }
       if (!token) {
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--warn);">Paste your GitHub token in Section 3 (needs <strong>Contents: Read and write</strong>), or click <strong>Open GitHub folder</strong> above.</span>`;
+        statusEl.innerHTML = `<span style="color:var(--warn);">Paste your GitHub token in Section 3 (needs <strong>Contents: Read and write</strong>), or click <strong>Open GitHub folder</strong> in UGC tab.</span>`;
         return;
       }
-      els.uploadUgcBtn.disabled = true;
+      btnEl.disabled = true;
       let uploaded = 0;
+      let lastUploadedName = "";
       try {
         for (const file of files) {
           const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
           if (file.size > 24 * 1024 * 1024) {
             throw new Error(`${file.name} is over 24 MB. Upload larger clips via Open GitHub folder.`);
           }
-          els.ugcUploadStatus.textContent = `Uploading ${safeName}...`;
+          statusEl.textContent = `Uploading ${safeName}...`;
           const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
           let sha = undefined;
           const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
@@ -966,15 +974,28 @@
             throw new Error(`Upload failed (${putRes.status}). Make sure token has Contents: Read and write. ${body.slice(0, 120)}`);
           }
           uploaded += 1;
+          lastUploadedName = safeName;
         }
-        els.ugcFileInput.value = "";
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--ok);">Uploaded ${uploaded} file(s) to <code>assets/ugc/</code>!</span>`;
+        statusEl.innerHTML = `<span style="color:var(--ok);">Uploaded ${uploaded} file(s) to <code>assets/ugc/</code>!</span>`;
         await loadUgcFiles();
+        if (selectLastImage && lastUploadedName && /\.(jpg|jpeg|png|webp)$/i.test(lastUploadedName)) {
+          els.hfInputImage.value = lastUploadedName;
+        }
       } catch (err) {
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">${escapeHtml(err.message)}</span>`;
+        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err.message)}</span>`;
       } finally {
-        els.uploadUgcBtn.disabled = false;
+        btnEl.disabled = false;
       }
+    }
+
+    els.uploadUgcBtn.addEventListener("click", async () => {
+      await uploadFilesToUgc(Array.from(els.ugcFileInput.files || []), els.ugcUploadStatus, els.uploadUgcBtn, false);
+      els.ugcFileInput.value = "";
+    });
+
+    els.uploadHfPhotoBtn.addEventListener("click", async () => {
+      await uploadFilesToUgc(Array.from(els.hfPhotoInput.files || []), els.hfPhotoStatus, els.uploadHfPhotoBtn, true);
+      els.hfPhotoInput.value = "";
     });
 
     async function loadUgcFiles() {
@@ -1049,6 +1070,14 @@
 
       if (!els.topic.value.trim() && !els.customScript.value.trim()) {
         showStatus("Enter a <strong>Video Topic</strong> or paste a <strong>Custom Script</strong> first.", "err");
+        return;
+      }
+
+      if (sourceMode === "ugc" && payload.extra.ugc_files.length === 0) {
+        showStatus(
+          "No UGC photos/videos found or selected in <code>assets/ugc/</code>! Upload a file first — or switch to <strong>AI Video (HF Free)</strong> to animate a reference photo with <strong>Wan 2.2</strong>.",
+          "err"
+        );
         return;
       }
 
