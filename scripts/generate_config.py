@@ -20,7 +20,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_LLM_PROVIDER = "gemini"
 DEFAULT_SUBTITLE_PROVIDER = "edge"
 
