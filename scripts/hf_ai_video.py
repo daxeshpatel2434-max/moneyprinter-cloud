@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Generate real moving AI video clips using free Hugging Face ZeroGPU Spaces.
 
-Primary Space:  Lightricks/ltx-video-distilled  (/text_to_video, /image_to_video)
-Fallback Space: multimodalart/wan2-1-fast       (/generate_video)
+For Image-to-Video (when --input-image is provided):
+  1. zerogpu-aoti/wan2-2-fp8da-aoti-faster  (highest-quality Wan 2.2 I2V)
+  2. multimodalart/wan2-1-fast
+  3. Lightricks/ltx-video-distilled
+
+For Text-to-Video (prompt only):
+  1. Lightricks/ltx-video-distilled         (/text_to_video, higher guidance/steps)
+  2. multimodalart/wan2-1-fast              (/generate_video)
 
 Reads optional HF_TOKEN from environment for higher ZeroGPU quota and fewer
 rate limits (free Hugging Face account, no credit card required).
@@ -19,11 +25,18 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_NEGATIVE_PROMPT = (
-    "worst quality, inconsistent motion, blurry, jittery, distorted, "
-    "low resolution, watermark, text, logo"
+    "worst quality, low quality, blurry, jittery, distorted face, deformed hands, "
+    "inconsistent motion, static picture, watermark, text, logo, subtitles"
 )
 
 ASPECT_DIMENSIONS = {
+    "9:16": (576, 1024),
+    "16:9": (1024, 576),
+    "1:1": (768, 768),
+}
+
+# LTX-Video distilled caps cleanly around 512x704 / 704x512 on ZeroGPU.
+LTX_DIMENSIONS = {
     "9:16": (512, 704),
     "16:9": (704, 512),
     "1:1": (512, 512),
@@ -31,8 +44,13 @@ ASPECT_DIMENSIONS = {
 
 
 def resolve_dimensions(aspect: str) -> tuple[int, int]:
-    """Return (width, height) dimensions supported by LTX-Video / Wan ZeroGPU Spaces."""
+    """Return (width, height) dimensions for Wan / general video Spaces."""
     return ASPECT_DIMENSIONS.get(aspect, ASPECT_DIMENSIONS["9:16"])
+
+
+def resolve_ltx_dimensions(aspect: str) -> tuple[int, int]:
+    """Return (width, height) dimensions optimized for LTX-Video distilled."""
+    return LTX_DIMENSIONS.get(aspect, LTX_DIMENSIONS["9:16"])
 
 
 def clamp_duration(value: Any, default: float = 4.0) -> float:
@@ -81,6 +99,37 @@ def _make_client(space_id: str, hf_token: str | None):
     return Client(space_id, **kwargs)
 
 
+def run_wan22_i2v(
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    duration: float,
+    negative_prompt: str,
+    input_image: Path | None,
+    hf_token: str | None,
+) -> str:
+    if input_image is None:
+        raise ValueError("Wan 2.2 Space requires an input image.")
+    from gradio_client import handle_file
+
+    client = _make_client("zerogpu-aoti/wan2-2-fp8da-aoti-faster", hf_token)
+    print(f"Calling zerogpu-aoti/wan2-2-fp8da-aoti-faster /generate_video ({duration:.1f}s, steps=6)...")
+    result = client.predict(
+        input_image=handle_file(str(input_image)),
+        prompt=prompt,
+        steps=6,
+        negative_prompt=negative_prompt,
+        duration_seconds=duration,
+        guidance_scale=1,
+        guidance_scale_2=1,
+        seed=42,
+        randomize_seed=True,
+        api_name="/generate_video",
+    )
+    return extract_video_path(result)
+
+
 def run_ltx_video(
     *,
     prompt: str,
@@ -93,16 +142,24 @@ def run_ltx_video(
 ) -> str:
     from gradio_client import handle_file
 
+    # Always use LTX-safe dimensions regardless of caller dimensions.
+    if width < height:
+        ltx_w, ltx_h = LTX_DIMENSIONS["9:16"]
+    elif width > height:
+        ltx_w, ltx_h = LTX_DIMENSIONS["16:9"]
+    else:
+        ltx_w, ltx_h = LTX_DIMENSIONS["1:1"]
+
     client = _make_client("Lightricks/ltx-video-distilled", hf_token)
     if input_image is not None:
-        print(f"Calling Lightricks/ltx-video-distilled /image_to_video ({width}x{height}, {duration:.1f}s)...")
+        print(f"Calling Lightricks/ltx-video-distilled /image_to_video ({ltx_w}x{ltx_h}, {duration:.1f}s)...")
         result = client.predict(
             prompt=prompt,
             negative_prompt=negative_prompt,
             input_image_filepath=handle_file(str(input_image)),
             input_video_filepath="",
-            height_ui=height,
-            width_ui=width,
+            height_ui=ltx_h,
+            width_ui=ltx_w,
             mode="image-to-video",
             duration_ui=duration,
             ui_frames_to_use=9,
@@ -113,14 +170,14 @@ def run_ltx_video(
             api_name="/image_to_video",
         )
     else:
-        print(f"Calling Lightricks/ltx-video-distilled /text_to_video ({width}x{height}, {duration:.1f}s)...")
+        print(f"Calling Lightricks/ltx-video-distilled /text_to_video ({ltx_w}x{ltx_h}, {duration:.1f}s)...")
         result = client.predict(
             prompt=prompt,
             negative_prompt=negative_prompt,
             input_image_filepath="",
             input_video_filepath="",
-            height_ui=height,
-            width_ui=width,
+            height_ui=ltx_h,
+            width_ui=ltx_w,
             mode="text-to-video",
             duration_ui=duration,
             ui_frames_to_use=9,
@@ -147,7 +204,7 @@ def run_wan_fallback(
 
     client = _make_client("multimodalart/wan2-1-fast", hf_token)
     image_arg = handle_file(str(input_image)) if input_image is not None else None
-    print(f"Calling multimodalart/wan2-1-fast /generate_video ({width}x{height}, {duration:.1f}s)...")
+    print(f"Calling multimodalart/wan2-1-fast /generate_video ({width}x{height}, {duration:.1f}s, steps=6)...")
     result = client.predict(
         input_image=image_arg,
         prompt=prompt,
@@ -156,12 +213,26 @@ def run_wan_fallback(
         negative_prompt=negative_prompt,
         duration_seconds=duration,
         guidance_scale=1.0,
-        steps=4,
+        steps=6,
         seed=42,
         randomize_seed=True,
         api_name="/generate_video",
     )
     return extract_video_path(result)
+
+
+def select_provider_chain(has_input_image: bool) -> list[tuple[str, Any]]:
+    """Prefer Wan 2.2 for Image-to-Video (much higher face/UGC quality)."""
+    if has_input_image:
+        return [
+            ("zerogpu-aoti/wan2-2-fp8da-aoti-faster", run_wan22_i2v),
+            ("multimodalart/wan2-1-fast", run_wan_fallback),
+            ("Lightricks/ltx-video-distilled", run_ltx_video),
+        ]
+    return [
+        ("multimodalart/wan2-1-fast", run_wan_fallback),
+        ("Lightricks/ltx-video-distilled", run_ltx_video),
+    ]
 
 
 def resolve_input_image(repo_root: Path, filename: str) -> Path | None:
@@ -206,10 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     errors: list[str] = []
     video_src: str | None = None
 
-    for label, runner in (
-        ("Lightricks/ltx-video-distilled", run_ltx_video),
-        ("multimodalart/wan2-1-fast", run_wan_fallback),
-    ):
+    for label, runner in select_provider_chain(input_image is not None):
         try:
             video_src = runner(
                 prompt=prompt,
