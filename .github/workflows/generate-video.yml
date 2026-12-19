@@ -115,14 +115,16 @@ jobs:
           if gen_mode == "stock" and use_ugc:
               gen_mode = "ugc"
           hf_add_voiceover = "true" if opts.get("hf_add_voiceover") else "false"
-          hf_duration = str(opts.get("hf_duration", "4"))
+          hf_duration = str(opts.get("hf_duration", "5"))
+          hf_num_clips = str(opts.get("hf_num_clips", "1"))
           hf_input_image = str(opts.get("hf_input_image", "") or "").strip()
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"generation_mode={gen_mode}\n")
               fh.write(f"hf_add_voiceover={hf_add_voiceover}\n")
               fh.write(f"hf_duration={hf_duration}\n")
+              fh.write(f"hf_num_clips={hf_num_clips}\n")
               fh.write(f"hf_input_image={hf_input_image}\n")
-          print(f"Mode: {gen_mode}, hf_add_voiceover={hf_add_voiceover}, hf_duration={hf_duration}")
+          print(f"Mode: {gen_mode}, hf_add_voiceover={hf_add_voiceover}, hf_duration={hf_duration}, hf_num_clips={hf_num_clips}")
           PY
 
       - name: Verify required GitHub Secrets
@@ -159,6 +161,12 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install FFmpeg for multi-clip merge
+        if: steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_num_clips != '1' && steps.mode.outputs.hf_add_voiceover != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Generate direct AI moving video (Hugging Face ZeroGPU)
         id: hf
         if: steps.mode.outputs.generation_mode == 'hf_ai_video'
@@ -167,6 +175,7 @@ jobs:
           VIDEO_PROMPT: ${{ inputs.video_topic }}
           VIDEO_ASPECT: ${{ inputs.video_aspect }}
           HF_DURATION: ${{ steps.mode.outputs.hf_duration }}
+          HF_NUM_CLIPS: ${{ steps.mode.outputs.hf_num_clips }}
           HF_INPUT_IMAGE: ${{ steps.mode.outputs.hf_input_image }}
         run: |
           pip install --quiet gradio_client
@@ -174,6 +183,7 @@ jobs:
             --prompt "$VIDEO_PROMPT" \
             --aspect "$VIDEO_ASPECT" \
             --duration "$HF_DURATION" \
+            --num-clips "$HF_NUM_CLIPS" \
             --input-image "$HF_INPUT_IMAGE" \
             --repo-root "$GITHUB_WORKSPACE" \
             --output-file "$GITHUB_WORKSPACE/output/final-1.mp4"
