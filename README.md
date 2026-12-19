@@ -4,7 +4,7 @@ Generate vertical Reels, YouTube Shorts, landscape videos, or square videos **10
 
 ## What You Get
 
-- **Script generation**: Google Gemini (`gemini-2.5-flash`) via your free AI Studio API key
+- **Script generation**: Google Gemini (`gemini-3.5-flash-lite`) via your free AI Studio API key
 - **Stock footage**: Free HD clips via **Pixabay** (recommended if Pexels signups are paused), **Pexels**, or **Coverr**
 - **Voiceover**: Free Microsoft Edge TTS (English, Hindi, and more)
 - **Subtitles**: Auto-synced Edge subtitles with `BeVietnamPro-Bold.ttf` (English) and `NotoSansDevanagari-Regular.ttf` (Hindi)
