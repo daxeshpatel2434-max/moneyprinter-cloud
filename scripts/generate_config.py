@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generate MoneyPrinterTurbo config.toml from environment variables.
 
-Reads secrets from GEMINI_API_KEY and PEXELS_API_KEY (never hardcoded) and
-writes a valid TOML configuration targeting Gemini (`gemini-2.5-flash`),
-Pexels stock footage, and Edge TTS subtitles.
+Reads secrets from GEMINI_API_KEY and one (or more) stock video API key
+secrets: PEXELS_API_KEY, PIXABAY_API_KEY, or COVERR_API_KEY (never hardcoded).
+Writes a valid TOML configuration targeting Gemini (`gemini-2.5-flash`),
+the selected free stock video provider, and Edge TTS subtitles.
 
 If `--template` points to MoneyPrinterTurbo's `config.example.toml`, the
 template is preserved and only the target keys are updated; otherwise a
@@ -21,8 +22,13 @@ from pathlib import Path
 
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_LLM_PROVIDER = "gemini"
-DEFAULT_VIDEO_SOURCE = "pexels"
 DEFAULT_SUBTITLE_PROVIDER = "edge"
+
+VIDEO_SOURCE_ENV_VARS = (
+    ("pexels", "PEXELS_API_KEY", "pexels_api_keys"),
+    ("pixabay", "PIXABAY_API_KEY", "pixabay_api_keys"),
+    ("coverr", "COVERR_API_KEY", "coverr_api_keys"),
+)
 
 
 def _toml_string(value: str) -> str:
@@ -44,9 +50,8 @@ def _toml_string_list(values: list[str]) -> str:
 
 
 def _parse_api_keys(raw: str) -> list[str]:
-    """Allow a single key or comma-separated keys for Pexels key rotation."""
-    keys = [item.strip() for item in raw.split(",") if item.strip()]
-    return keys
+    """Allow a single key or comma-separated keys for key rotation."""
+    return [item.strip() for item in raw.split(",") if item.strip()]
 
 
 def _replace_section_key(section_text: str, key: str, toml_value: str) -> str:
@@ -84,9 +89,49 @@ def _update_section(content: str, section: str, updates: dict[str, str]) -> str:
     return content[:start] + section_body + content[end:]
 
 
+def resolve_video_source(
+    *,
+    pexels_api_key: str = "",
+    pixabay_api_key: str = "",
+    coverr_api_key: str = "",
+    preferred_source: str = "",
+) -> tuple[str, str, list[str]]:
+    """Select the active stock video source and parsed API key list."""
+    raw_map = {
+        "pexels": ("pexels_api_keys", _parse_api_keys(pexels_api_key)),
+        "pixabay": ("pixabay_api_keys", _parse_api_keys(pixabay_api_key)),
+        "coverr": ("coverr_api_keys", _parse_api_keys(coverr_api_key)),
+    }
+
+    preferred = preferred_source.strip().lower()
+    if preferred:
+        if preferred not in raw_map:
+            raise ValueError(
+                f"Unsupported video source '{preferred_source}'. Use pexels, pixabay, or coverr."
+            )
+        field, keys = raw_map[preferred]
+        if not keys:
+            raise ValueError(f"Selected video source '{preferred}' is missing its API key.")
+        return preferred, field, keys
+
+    for source, _, field in VIDEO_SOURCE_ENV_VARS:
+        _, keys = raw_map[source]
+        if keys:
+            return source, field, keys
+
+    raise ValueError(
+        "At least one stock video API key is required: "
+        "PEXELS_API_KEY, PIXABAY_API_KEY, or COVERR_API_KEY."
+    )
+
+
 def build_standalone_config(
+    *,
     gemini_api_key: str,
+    video_source: str,
     pexels_api_keys: list[str],
+    pixabay_api_keys: list[str],
+    coverr_api_keys: list[str],
     gemini_model: str = DEFAULT_GEMINI_MODEL,
 ) -> str:
     """Build a minimal standalone MoneyPrinterTurbo config.toml."""
@@ -105,8 +150,10 @@ def build_standalone_config(
             'script_generation_backend = "local"',
             "edge_tts_timeout = 30",
             "tls_verify = true",
-            f"video_source = {_toml_string(DEFAULT_VIDEO_SOURCE)}",
+            f"video_source = {_toml_string(video_source)}",
             f"pexels_api_keys = {_toml_string_list(pexels_api_keys)}",
+            f"pixabay_api_keys = {_toml_string_list(pixabay_api_keys)}",
+            f"coverr_api_keys = {_toml_string_list(coverr_api_keys)}",
             f"llm_provider = {_toml_string(DEFAULT_LLM_PROVIDER)}",
             f"gemini_api_key = {_toml_string(gemini_api_key)}",
             f"gemini_model_name = {_toml_string(gemini_model)}",
@@ -133,26 +180,39 @@ def build_standalone_config(
 def generate_config_text(
     *,
     gemini_api_key: str,
-    pexels_api_key: str,
+    pexels_api_key: str = "",
+    pixabay_api_key: str = "",
+    coverr_api_key: str = "",
+    preferred_source: str = "",
     gemini_model: str = DEFAULT_GEMINI_MODEL,
     template_path: Path | None = None,
 ) -> str:
-    """Return validated TOML text configured for Gemini + Pexels + Edge TTS."""
+    """Return validated TOML text configured for Gemini + stock video + Edge TTS."""
     gemini_api_key = gemini_api_key.strip()
-    pexels_keys = _parse_api_keys(pexels_api_key)
     gemini_model = gemini_model.strip() or DEFAULT_GEMINI_MODEL
 
     if not gemini_api_key:
         raise ValueError("GEMINI_API_KEY is required and cannot be empty.")
-    if not pexels_keys:
-        raise ValueError("PEXELS_API_KEY is required and cannot be empty.")
+
+    pexels_keys = _parse_api_keys(pexels_api_key)
+    pixabay_keys = _parse_api_keys(pixabay_api_key)
+    coverr_keys = _parse_api_keys(coverr_api_key)
+
+    video_source, active_field, active_keys = resolve_video_source(
+        pexels_api_key=pexels_api_key,
+        pixabay_api_key=pixabay_api_key,
+        coverr_api_key=coverr_api_key,
+        preferred_source=preferred_source,
+    )
 
     app_updates = {
         "llm_provider": _toml_string(DEFAULT_LLM_PROVIDER),
         "gemini_api_key": _toml_string(gemini_api_key),
         "gemini_model_name": _toml_string(gemini_model),
-        "video_source": _toml_string(DEFAULT_VIDEO_SOURCE),
+        "video_source": _toml_string(video_source),
         "pexels_api_keys": _toml_string_list(pexels_keys),
+        "pixabay_api_keys": _toml_string_list(pixabay_keys),
+        "coverr_api_keys": _toml_string_list(coverr_keys),
         "subtitle_provider": _toml_string(DEFAULT_SUBTITLE_PROVIDER),
         "edge_tts_timeout": "30",
         "tls_verify": "true",
@@ -164,7 +224,10 @@ def generate_config_text(
     else:
         content = build_standalone_config(
             gemini_api_key=gemini_api_key,
+            video_source=video_source,
             pexels_api_keys=pexels_keys,
+            pixabay_api_keys=pixabay_keys,
+            coverr_api_keys=coverr_keys,
             gemini_model=gemini_model,
         )
 
@@ -175,10 +238,10 @@ def generate_config_text(
         raise RuntimeError("Generated config failed llm_provider check.")
     if app_cfg.get("gemini_model_name") != gemini_model:
         raise RuntimeError("Generated config failed gemini_model_name check.")
-    if app_cfg.get("video_source") != DEFAULT_VIDEO_SOURCE:
+    if app_cfg.get("video_source") != video_source:
         raise RuntimeError("Generated config failed video_source check.")
-    if app_cfg.get("pexels_api_keys") != pexels_keys:
-        raise RuntimeError("Generated config failed pexels_api_keys check.")
+    if app_cfg.get(active_field) != active_keys:
+        raise RuntimeError(f"Generated config failed {active_field} check.")
     if app_cfg.get("gemini_api_key") != gemini_api_key:
         raise RuntimeError("Generated config failed gemini_api_key check.")
     if app_cfg.get("subtitle_provider") != DEFAULT_SUBTITLE_PROVIDER:
@@ -208,6 +271,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
         help=f"Gemini model ID (default: {DEFAULT_GEMINI_MODEL})",
     )
+    parser.add_argument(
+        "--video-source",
+        default=os.environ.get("VIDEO_SOURCE", ""),
+        help="Optional override: pexels, pixabay, or coverr (auto-detected when omitted).",
+    )
     return parser.parse_args(argv)
 
 
@@ -215,11 +283,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     gemini_api_key = os.environ.get("GEMINI_API_KEY", "")
     pexels_api_key = os.environ.get("PEXELS_API_KEY", "")
+    pixabay_api_key = os.environ.get("PIXABAY_API_KEY", "")
+    coverr_api_key = os.environ.get("COVERR_API_KEY", "")
 
     try:
         config_text = generate_config_text(
             gemini_api_key=gemini_api_key,
             pexels_api_key=pexels_api_key,
+            pixabay_api_key=pixabay_api_key,
+            coverr_api_key=coverr_api_key,
+            preferred_source=args.video_source,
             gemini_model=args.gemini_model,
             template_path=args.template,
         )
@@ -230,13 +303,23 @@ def main(argv: list[str] | None = None) -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(config_text, encoding="utf-8")
 
+    parsed = tomllib.loads(config_text)["app"]
+    active_source = parsed["video_source"]
+    active_key_field = f"{active_source}_api_keys"
+
     # Mask secrets in console output.
     print(f"Wrote validated config to {args.output}")
     print(f"  llm_provider      = {DEFAULT_LLM_PROVIDER}")
     print(f"  gemini_model_name = {args.gemini_model.strip() or DEFAULT_GEMINI_MODEL}")
-    print(f"  video_source      = {DEFAULT_VIDEO_SOURCE}")
-    print(f"  pexels_key_count  = {len(_parse_api_keys(pexels_api_key))}")
+    print(f"  video_source      = {active_source}")
+    print(f"  {active_key_field}_count = {len(parsed.get(active_key_field, []))}")
     print(f"  subtitle_provider = {DEFAULT_SUBTITLE_PROVIDER}")
+
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if github_output:
+        with open(github_output, "a", encoding="utf-8") as fh:
+            fh.write(f"video_source={active_source}\n")
+
     return 0
 
 
