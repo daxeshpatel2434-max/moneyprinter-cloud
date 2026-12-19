@@ -173,15 +173,15 @@ class TestRunGenerator(unittest.TestCase):
             self.assertIn("none", cmd)
             self.assertIn("--bgm-type", cmd)
 
-    def test_ugc_local_materials_and_custom_script(self) -> None:
+    def test_ugc_local_photos_and_exact_terms(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             mpt_dir = root / "mpt"
             mpt_dir.mkdir()
             ugc_dir = root / "assets" / "ugc"
             ugc_dir.mkdir(parents=True)
-            clip = ugc_dir / "demo.mp4"
-            clip.write_bytes(b"mp4")
+            photo = ugc_dir / "product.jpg"
+            photo.write_bytes(b"jpg")
 
             cmd = run_generator.build_cli_command(
                 mpt_dir=mpt_dir,
@@ -192,7 +192,9 @@ class TestRunGenerator(unittest.TestCase):
                 repo_root=root,
                 extra_options={
                     "use_ugc": True,
-                    "ugc_files": ["demo.mp4"],
+                    "ugc_files": ["product.jpg"],
+                    "image_motion": "zoom",
+                    "video_concat_mode": "sequential",
                     "video_script": "This product changed my morning routine.",
                     "subtitle_background_enabled": True,
                     "rounded_subtitle_background": True,
@@ -200,9 +202,27 @@ class TestRunGenerator(unittest.TestCase):
             )
             self.assertIn("local", cmd)
             self.assertIn("--video-materials", cmd)
+            self.assertIn("--image-motion", cmd)
+            self.assertIn("zoom", cmd)
+            self.assertIn("--video-concat-mode", cmd)
+            self.assertIn("sequential", cmd)
             self.assertIn("--video-script", cmd)
             self.assertNotIn("--video-subject", cmd)
             self.assertIn("--rounded-subtitle-background", cmd)
+
+            stock_cmd = run_generator.build_cli_command(
+                mpt_dir=mpt_dir,
+                task_id="12345678-1234-5678-1234-567812345678",
+                video_topic="Car reel",
+                video_language="en",
+                video_aspect="9:16",
+                video_source="pixabay",
+                extra_options={
+                    "video_terms": "black sports car, night drift, smoke wheels",
+                },
+            )
+            self.assertIn("--video-terms", stock_cmd)
+            self.assertIn("black sports car, night drift, smoke wheels", stock_cmd)
 
     def test_english_explicit_voice_reads_source_from_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
