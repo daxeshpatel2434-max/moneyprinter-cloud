@@ -112,7 +112,7 @@
     }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       margin-bottom: 14px;
     }
@@ -228,6 +228,14 @@
     }
     .btn-primary:hover { filter: brightness(1.08); }
     .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: var(--err);
+    }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
     .hint {
       font-size: 12px;
@@ -394,29 +402,31 @@
     <section>
       <div class="card">
         <h2>
-          <span>1. Content &amp; Source</span>
-          <button type="button" class="btn btn-sm" id="hookPresetBtn">Add Viral Hook Prompt</button>
+          <span>1. Content &amp; Prompt</span>
         </h2>
 
         <div class="tabs">
           <button type="button" class="tab active" data-mode="hf_ai_video">AI Video (HF Free)</button>
-          <button type="button" class="tab" data-mode="stock">AI Stock Footage</button>
           <button type="button" class="tab" data-mode="ugc">UGC Photos / Clips</button>
         </div>
 
         <div id="hfBox" class="field">
           <div class="hint" style="background:rgba(124,92,255,0.12);border:1px solid rgba(124,92,255,0.4);padding:10px 12px;border-radius:10px;margin-bottom:10px;">
-            <strong>Direct Moving AI Video (ZeroGPU Free):</strong> Uses <strong>Wan 2.2</strong> (for Image-to-Video with your UGC photo — much sharper faces &amp; natural motion!) or <strong>Wan 2.1 Fast / LTX-Video</strong> (Text-to-Video). Free shared GPU runs at ~480p–720p (not true 4K).
+            <strong>Direct Moving AI Video (ZeroGPU Free):</strong> Uses <strong>Wan 2.2</strong> (for Image-to-Video with your UGC photo — sharper faces &amp; natural motion!) or <strong>Wan 2.1 Fast / LTX-Video</strong> (Text-to-Video). Set <strong>Clips to Merge</strong> to combine multiple 5s clips into one longer video (e.g. 4 × 5s = 20s)!
           </div>
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="field" style="margin-bottom:8px;">
-              <label for="hfDuration">AI Clip Duration <span class="val" id="hfDurationVal">4s</span></label>
-              <input id="hfDuration" type="range" min="2" max="5" step="1" value="4" />
+              <label for="hfDuration">Per-Clip Duration <span class="val" id="hfDurationVal">5s</span></label>
+              <input id="hfDuration" type="range" min="2" max="5" step="1" value="5" />
             </div>
             <div class="field" style="margin-bottom:8px;">
-              <label for="hfInputImage">Reference Photo for Image-to-Video</label>
+              <label for="hfNumClips">Clips to Merge <span class="val" id="hfNumClipsVal">1 (5s)</span></label>
+              <input id="hfNumClips" type="range" min="1" max="5" step="1" value="1" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="hfInputImage">Reference Photo <span class="val">(optional)</span></label>
               <select id="hfInputImage">
-                <option value="">None (pure Text-to-Video)</option>
+                <option value="">None (Text-to-Video)</option>
               </select>
             </div>
           </div>
@@ -424,7 +434,7 @@
             <input id="hfPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="flex:1;min-width:180px;background:var(--panel-2);border:1px dashed var(--accent);border-radius:10px;padding:7px;color:var(--text);font-size:12px;" />
             <button type="button" class="btn btn-sm" id="uploadHfPhotoBtn">Upload Photo</button>
           </div>
-          <div id="hfPhotoStatus" class="hint" style="margin-bottom:8px;">Upload your UGC selfie/product photo above to animate it with <strong>Wan 2.2</strong> (requires token with <strong>Contents: Read and write</strong>, or upload via <strong>UGC Photos / Clips → Open GitHub folder</strong>).</div>
+          <div id="hfPhotoStatus" class="hint" style="margin-bottom:8px;">Upload your UGC photo above to animate it with <strong>Wan 2.2</strong> (token needs <strong>Contents: Read and write</strong>, or upload via GitHub folder).</div>
           <div class="switch-row" style="margin-bottom:0;">
             <div>
               <strong>Add Voiceover + Captions + Music</strong>
@@ -432,16 +442,6 @@
             </div>
             <input type="checkbox" id="hfAddVoiceover" />
           </div>
-        </div>
-
-        <div id="stockNote" class="hint hidden" style="background:var(--panel-2);border:1px solid var(--border);padding:10px 12px;border-radius:10px;margin-bottom:12px;">
-          <strong>Important:</strong> Free Stock mode searches <strong>Pixabay</strong> for existing HD clips (it does <em>not</em> generate brand-new AI scenes from text). For exact scenes, either enter short English <strong>Exact Search Keywords</strong> below, or switch to <strong>AI Video (HF Free)</strong> / <strong>UGC Photos / Clips</strong>!
-        </div>
-
-        <div id="videoTermsBox" class="field hidden">
-          <label for="videoTerms">Exact Stock Search Keywords <span class="val">(optional — comma-separated)</span></label>
-          <input id="videoTerms" type="text" placeholder="e.g. black sports car night, racing track drift, spinning car wheels" />
-          <div class="hint" style="margin-top:4px;">When filled, Pixabay searches these exact words instead of letting Gemini guess.</div>
         </div>
 
         <div id="ugcBox" class="field hidden">
@@ -478,18 +478,8 @@
         </div>
 
         <div class="field">
-          <label for="videoTopic">Video Topic *</label>
-          <input id="videoTopic" type="text" placeholder="e.g. 5 mind-blowing facts about the ocean" />
-        </div>
-
-        <div class="field">
-          <label for="customScript">Custom Script <span class="val">(optional — overrides AI)</span></label>
-          <textarea id="customScript" placeholder="Paste your own exact voiceover script here, or leave blank for Gemini AI..."></textarea>
-        </div>
-
-        <div class="field">
-          <label for="scriptPrompt">AI Script Style Instructions <span class="val">(optional)</span></label>
-          <input id="scriptPrompt" type="text" placeholder="e.g. Start with a strong hook, keep under 45 seconds, end with a question" />
+          <label for="prompt">Prompt * <span class="val">Tip: separate multiple scenes with ---</span></label>
+          <textarea id="prompt" style="min-height:110px;" placeholder="Describe the exact video you want (or paste your script). For multi-clip reels, separate scenes with --- on a new line!"></textarea>
         </div>
 
         <div class="grid-3">
@@ -706,9 +696,7 @@
     document.getElementById("ugcUploadLink").href = `${REPO_URL}/upload/main/assets/ugc`;
 
     const els = {
-      topic: document.getElementById("videoTopic"),
-      customScript: document.getElementById("customScript"),
-      scriptPrompt: document.getElementById("scriptPrompt"),
+      prompt: document.getElementById("prompt"),
       language: document.getElementById("videoLanguage"),
       voice: document.getElementById("voiceName"),
       aspect: document.getElementById("videoAspect"),
@@ -746,14 +734,13 @@
       hfBox: document.getElementById("hfBox"),
       hfDuration: document.getElementById("hfDuration"),
       hfDurationVal: document.getElementById("hfDurationVal"),
+      hfNumClips: document.getElementById("hfNumClips"),
+      hfNumClipsVal: document.getElementById("hfNumClipsVal"),
       hfInputImage: document.getElementById("hfInputImage"),
       hfPhotoInput: document.getElementById("hfPhotoInput"),
       uploadHfPhotoBtn: document.getElementById("uploadHfPhotoBtn"),
       hfPhotoStatus: document.getElementById("hfPhotoStatus"),
       hfAddVoiceover: document.getElementById("hfAddVoiceover"),
-      stockNote: document.getElementById("stockNote"),
-      videoTermsBox: document.getElementById("videoTermsBox"),
-      videoTerms: document.getElementById("videoTerms"),
       ugcBox: document.getElementById("ugcBox"),
       ugcList: document.getElementById("ugcList"),
       ugcFileInput: document.getElementById("ugcFileInput"),
@@ -786,16 +773,9 @@
         sourceMode = btn.dataset.mode;
         els.hfBox.classList.toggle("hidden", sourceMode !== "hf_ai_video");
         els.ugcBox.classList.toggle("hidden", sourceMode !== "ugc");
-        els.stockNote.classList.toggle("hidden", sourceMode !== "stock");
-        els.videoTermsBox.classList.toggle("hidden", sourceMode !== "stock");
-        if (sourceMode === "ugc" || sourceMode === "hf_ai_video") loadUgcFiles();
+        loadUgcFiles();
         updatePreview();
       });
-    });
-
-    document.getElementById("hookPresetBtn").addEventListener("click", () => {
-      els.scriptPrompt.value =
-        "Start with an irresistible 2-second hook. Use short, punchy sentences under 45 seconds total. End with a curiosity-driven CTA.";
     });
 
     els.style.addEventListener("change", () => {
@@ -813,11 +793,14 @@
       els.language, els.aspect, els.ccEnabled, els.style, els.position,
       els.textColor, els.fontSize, els.strokeWidth, els.bgPill,
       els.transition, els.clipDuration, els.voiceRate, els.bgmEnabled,
-      els.bgmVolume, els.hfDuration,
+      els.bgmVolume, els.hfDuration, els.hfNumClips,
     ].forEach((el) => el.addEventListener("input", updatePreview));
 
     function updatePreview() {
-      els.hfDurationVal.textContent = `${els.hfDuration.value}s`;
+      const perClip = Number(els.hfDuration.value);
+      const numClips = Number(els.hfNumClips.value);
+      els.hfDurationVal.textContent = `${perClip}s`;
+      els.hfNumClipsVal.textContent = `${numClips} (${numClips * perClip}s)`;
       els.fontSizeVal.textContent = `${els.fontSize.value}px`;
       els.strokeWidthVal.textContent = els.strokeWidth.value;
       els.clipDurationVal.textContent = `${els.clipDuration.value}s`;
@@ -865,14 +848,16 @@
 
     function buildPayload() {
       const selectedUgc = Array.from(document.querySelectorAll(".ugc-check:checked")).map((c) => c.value);
+      const promptText = els.prompt.value.trim();
       const extra = {
         generation_mode: sourceMode,
         hf_duration: Number(els.hfDuration.value),
+        hf_num_clips: Number(els.hfNumClips.value),
         hf_input_image: sourceMode === "hf_ai_video" ? els.hfInputImage.value : "",
         hf_add_voiceover: sourceMode === "hf_ai_video" ? els.hfAddVoiceover.checked : false,
-        video_script: els.customScript.value.trim(),
-        video_script_prompt: els.scriptPrompt.value.trim(),
-        video_terms: sourceMode === "stock" ? els.videoTerms.value.trim() : "",
+        video_script: "",
+        video_script_prompt: "",
+        video_terms: "",
         image_motion: els.imageMotion.value,
         video_concat_mode: sourceMode === "ugc" ? els.concatMode.value : "random",
         video_clip_duration: Number(els.clipDuration.value),
@@ -892,7 +877,7 @@
       return {
         ref: "main",
         inputs: {
-          video_topic: els.topic.value.trim() || "Custom Script Reel",
+          video_topic: promptText,
           video_language: els.language.value,
           voice_name: els.voice.value,
           video_aspect: els.aspect.value,
@@ -1047,12 +1032,51 @@
               <div class="pill-row">
                 <a class="btn btn-sm" href="${asset.browser_download_url}" download="${asset.name}">Download MP4</a>
                 <a class="btn btn-sm" href="${release.html_url}" target="_blank" rel="noopener">Release</a>
+                <button type="button" class="btn btn-sm btn-danger" onclick="deleteReel(${release.id}, '${escapeHtml(release.tag_name)}', this)">Delete</button>
               </div>
             </div>
           </article>
         `).join("");
       } catch (err) {
         els.gallery.innerHTML = `<div class="hint">Could not load releases (${escapeHtml(err.message)}).</div>`;
+      }
+    }
+
+    async function deleteReel(releaseId, tagName, btn) {
+      const token = els.token.value.trim();
+      if (!token) {
+        showStatus("Paste your GitHub token in Section 3 (needs <strong>Contents: Read and write</strong>) to delete videos.", "warn");
+        return;
+      }
+      if (!confirm(`Delete ${tagName} permanently from GitHub Releases?`)) return;
+
+      btn.disabled = true;
+      btn.textContent = "Deleting...";
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/${releaseId}`, {
+          method: "DELETE",
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (!res.ok && res.status !== 204) {
+          throw new Error(`Delete failed (${res.status}). Make sure token has Contents: Read and write.`);
+        }
+        // Best-effort cleanup of the matching git tag.
+        await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/tags/${encodeURIComponent(tagName)}`, {
+          method: "DELETE",
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${token}`,
+          },
+        }).catch(() => {});
+        showStatus(`Deleted <strong>${escapeHtml(tagName)}</strong>.`, "ok");
+        await loadGallery();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Delete";
+        showStatus(escapeHtml(err.message), "err");
       }
     }
 
@@ -1068,8 +1092,8 @@
       const token = els.token.value.trim();
       const payload = buildPayload();
 
-      if (!els.topic.value.trim() && !els.customScript.value.trim()) {
-        showStatus("Enter a <strong>Video Topic</strong> or paste a <strong>Custom Script</strong> first.", "err");
+      if (!els.prompt.value.trim()) {
+        showStatus("Enter a <strong>Prompt</strong> first.", "err");
         return;
       }
 
