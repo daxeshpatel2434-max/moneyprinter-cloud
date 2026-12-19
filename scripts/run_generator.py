@@ -205,7 +205,7 @@ def resolve_ugc_materials(repo_root: Path, requested_files: list[str] | None) ->
             "UGC mode enabled, but assets/ugc/ folder does not exist in the repository."
         )
 
-    allowed_exts = {".mp4", ".mov", ".m4v", ".webm", ".jpg", ".jpeg", ".png"}
+    allowed_exts = {".mp4", ".mov", ".m4v", ".webm", ".jpg", ".jpeg", ".png", ".webp"}
     resolved: list[str] = []
 
     if requested_files:
@@ -275,6 +275,13 @@ def build_cli_command(
 
     custom_script = str(opts.get("video_script", "") or "").strip()
     script_prompt = str(opts.get("video_script_prompt", "") or "").strip()
+    video_terms = str(opts.get("video_terms", "") or "").strip()
+    image_motion = str(opts.get("image_motion", "zoom") or "zoom").strip().lower()
+    if image_motion not in {"zoom", "static"}:
+        image_motion = "zoom"
+    concat_mode = str(opts.get("video_concat_mode", "sequential" if use_ugc else "random") or "").strip().lower()
+    if concat_mode not in {"sequential", "random"}:
+        concat_mode = "sequential" if use_ugc else "random"
     clip_duration = clamp_int(opts.get("video_clip_duration"), 3, 1, 10)
     resolved_voice_rate = clamp_float(opts.get("voice_rate", voice_rate), 1.05, 0.5, 2.0)
     bgm_volume = clamp_float(opts.get("bgm_volume"), 0.18, 0.0, 1.0)
@@ -295,6 +302,10 @@ def build_cli_command(
         resolved_source,
         "--video-aspect",
         video_aspect,
+        "--video-concat-mode",
+        concat_mode,
+        "--image-motion",
+        image_motion,
         "--video-clip-duration",
         str(clip_duration),
         "--video-transition-mode",
@@ -318,6 +329,9 @@ def build_cli_command(
 
     if script_prompt and not custom_script:
         cmd.extend(["--video-script-prompt", script_prompt])
+
+    if video_terms and resolved_source != "local":
+        cmd.extend(["--video-terms", video_terms])
 
     if ugc_materials:
         cmd.extend(["--video-materials", ",".join(ugc_materials)])
