@@ -125,7 +125,7 @@ class TestGenerateConfig(unittest.TestCase):
 
 
 class TestRunGenerator(unittest.TestCase):
-    def test_hindi_auto_voice_and_devanagari_font(self) -> None:
+    def test_hindi_viral_pop_and_devanagari_font(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             mpt_dir = Path(tmpdir)
             fonts_dir = mpt_dir / "resource" / "fonts"
@@ -140,13 +140,69 @@ class TestRunGenerator(unittest.TestCase):
                 voice_name="",
                 video_aspect="9:16",
                 video_source="pixabay",
+                subtitle_enabled=True,
+                subtitle_style="viral_pop",
+                video_transition="zoom-in",
             )
             self.assertIn("hi-IN", cmd)
             self.assertIn("hi-IN-MadhurNeural", cmd)
             self.assertIn("NotoSansDevanagari-Regular.ttf", cmd)
             self.assertIn("pixabay", cmd)
             self.assertIn("--subtitle-enabled", cmd)
+            self.assertIn("word_by_word", cmd)
+            self.assertIn("pop_spring", cmd)
+            self.assertIn("zoom-in", cmd)
             self.assertIn("random", cmd)
+
+    def test_cc_disabled_and_bgm_disabled(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mpt_dir = Path(tmpdir)
+            cmd = run_generator.build_cli_command(
+                mpt_dir=mpt_dir,
+                task_id="12345678-1234-5678-1234-567812345678",
+                video_topic="Clean b-roll reel",
+                video_language="en",
+                voice_name="en-AU-NatashaNeural-Female",
+                video_aspect="9:16",
+                video_source="pixabay",
+                subtitle_enabled=False,
+                bgm_enabled=False,
+            )
+            self.assertIn("--no-subtitle-enabled", cmd)
+            self.assertNotIn("--subtitle-enabled", cmd)
+            self.assertIn("none", cmd)
+            self.assertIn("--bgm-type", cmd)
+
+    def test_ugc_local_materials_and_custom_script(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            mpt_dir = root / "mpt"
+            mpt_dir.mkdir()
+            ugc_dir = root / "assets" / "ugc"
+            ugc_dir.mkdir(parents=True)
+            clip = ugc_dir / "demo.mp4"
+            clip.write_bytes(b"mp4")
+
+            cmd = run_generator.build_cli_command(
+                mpt_dir=mpt_dir,
+                task_id="12345678-1234-5678-1234-567812345678",
+                video_topic="Ignored",
+                video_language="en",
+                video_aspect="9:16",
+                repo_root=root,
+                extra_options={
+                    "use_ugc": True,
+                    "ugc_files": ["demo.mp4"],
+                    "video_script": "This product changed my morning routine.",
+                    "subtitle_background_enabled": True,
+                    "rounded_subtitle_background": True,
+                },
+            )
+            self.assertIn("local", cmd)
+            self.assertIn("--video-materials", cmd)
+            self.assertIn("--video-script", cmd)
+            self.assertNotIn("--video-subject", cmd)
+            self.assertIn("--rounded-subtitle-background", cmd)
 
     def test_english_explicit_voice_reads_source_from_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
