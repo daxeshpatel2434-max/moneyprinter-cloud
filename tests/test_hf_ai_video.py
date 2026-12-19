@@ -48,6 +48,32 @@ class TestHfAiVideo(unittest.TestCase):
             # Path traversal stripped to basename and checked inside assets/ugc/.
             self.assertEqual(hf_ai_video.resolve_input_image(root, "../../hero.png"), img.resolve())
 
+    def test_make_client_supports_token_and_hf_token(self) -> None:
+        import sys
+        import types
+        from unittest.mock import patch
+
+        calls: list[tuple[str, dict]] = []
+
+        class NewClient:
+            def __init__(self, src: str, token: str | None = None):
+                calls.append((src, {"token": token}))
+
+        class OldClient:
+            def __init__(self, src: str, hf_token: str | None = None):
+                calls.append((src, {"hf_token": hf_token}))
+
+        fake_mod = types.ModuleType("gradio_client")
+        fake_mod.Client = NewClient
+        with patch.dict(sys.modules, {"gradio_client": fake_mod}):
+            hf_ai_video._make_client("org/space", "hf_abc")
+        self.assertEqual(calls[-1], ("org/space", {"token": "hf_abc"}))
+
+        fake_mod.Client = OldClient
+        with patch.dict(sys.modules, {"gradio_client": fake_mod}):
+            hf_ai_video._make_client("org/space", "hf_xyz")
+        self.assertEqual(calls[-1], ("org/space", {"hf_token": "hf_xyz"}))
+
 
 if __name__ == "__main__":
     unittest.main()
