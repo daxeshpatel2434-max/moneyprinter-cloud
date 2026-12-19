@@ -22,6 +22,19 @@ class TestHfAiVideo(unittest.TestCase):
         self.assertEqual(hf_ai_video.clamp_duration("10"), 5.0)
         self.assertEqual(hf_ai_video.clamp_duration("0.5"), 2.0)
         self.assertEqual(hf_ai_video.clamp_duration("invalid", default=4.0), 4.0)
+        self.assertEqual(hf_ai_video.clamp_num_clips("9"), 5)
+        self.assertEqual(hf_ai_video.clamp_num_clips("0"), 1)
+        self.assertEqual(hf_ai_video.clamp_num_clips("bad", default=2), 2)
+
+    def test_split_scene_prompts(self) -> None:
+        self.assertEqual(
+            hf_ai_video.split_scene_prompts("scene A\n---\nscene B", 4),
+            ["scene A", "scene B", "scene A", "scene B"],
+        )
+        self.assertEqual(
+            hf_ai_video.split_scene_prompts("only one prompt", 3),
+            ["only one prompt", "only one prompt", "only one prompt"],
+        )
 
     def test_provider_chain_prefers_wan22_for_image_to_video(self) -> None:
         i2v = [name for name, _ in hf_ai_video.select_provider_chain(True)]
