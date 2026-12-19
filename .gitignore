@@ -1,0 +1,18 @@
+# Generated secrets & config
+config.toml
+.env
+
+# Cloned upstream repo & rendered videos
+MoneyPrinterTurbo/
+storage/
+*.mp4
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# OS files
+.DS_Store
+Thumbs.db
