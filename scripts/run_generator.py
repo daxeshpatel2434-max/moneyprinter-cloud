@@ -179,6 +179,15 @@ def resolve_font(mpt_dir: Path, language: str) -> str:
     return ""
 
 
+def resolve_voice_name(language: str, voice_name: str) -> str:
+    """Use a voice matching the script language, falling back to its default."""
+    default_voice = LANGUAGE_DEFAULTS.get(language, LANGUAGE_DEFAULTS["en"])["voice_name"]
+    requested_voice = voice_name.strip()
+    if not requested_voice or requested_voice.split("-", 1)[0].lower() != language.lower():
+        return default_voice
+    return requested_voice
+
+
 def detect_video_source(mpt_dir: Path, explicit_source: str = "") -> str:
     """Read video_source from config.toml unless explicitly overridden."""
     source = explicit_source.strip().lower()
@@ -250,7 +259,7 @@ def build_cli_command(
     """Build the `uv run --frozen python cli.py ...` command list."""
     opts = extra_options or {}
     lang_cfg = LANGUAGE_DEFAULTS.get(video_language, LANGUAGE_DEFAULTS["en"])
-    resolved_voice = voice_name.strip() or lang_cfg["voice_name"]
+    resolved_voice = resolve_voice_name(video_language, voice_name)
     cli_language = lang_cfg["cli_language"]
     font_name = resolve_font(mpt_dir, video_language)
 
@@ -482,12 +491,20 @@ def main(argv: list[str] | None = None) -> int:
     if stop_at not in ALLOWED_STOP_AT:
         stop_at = "video"
 
+    resolved_voice = resolve_voice_name(args.video_language, args.voice_name)
+    if args.voice_name.strip() and resolved_voice != args.voice_name.strip():
+        print(
+            f"Warning: voice '{args.voice_name}' does not match language "
+            f"'{args.video_language}'; using '{resolved_voice}'.",
+            file=sys.stderr,
+        )
+
     cmd = build_cli_command(
         mpt_dir=mpt_dir,
         task_id=task_id,
         video_topic=topic,
         video_language=args.video_language,
-        voice_name=args.voice_name,
+        voice_name=resolved_voice,
         video_aspect=args.video_aspect,
         video_source=args.video_source,
         subtitle_enabled=parse_bool(args.subtitle_enabled, default=True),

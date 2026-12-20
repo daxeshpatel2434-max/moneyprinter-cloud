@@ -789,6 +789,13 @@
       updatePreview();
     });
 
+    els.language.addEventListener("change", () => {
+      if (els.voice.value && !els.voice.value.startsWith(`${els.language.value}-`)) {
+        els.voice.value = "";
+      }
+      updatePreview();
+    });
+
     [
       els.language, els.aspect, els.ccEnabled, els.style, els.position,
       els.textColor, els.fontSize, els.strokeWidth, els.bgPill,

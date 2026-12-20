@@ -154,6 +154,22 @@ class TestRunGenerator(unittest.TestCase):
             self.assertIn("zoom-in", cmd)
             self.assertIn("random", cmd)
 
+    def test_explicit_voice_must_match_language(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cmd = run_generator.build_cli_command(
+                mpt_dir=Path(tmpdir),
+                task_id="12345678-1234-5678-1234-567812345678",
+                video_topic="Hindi narration",
+                video_language="hi",
+                voice_name="en-AU-NatashaNeural-Female",
+            )
+        voice_index = cmd.index("--voice-name") + 1
+        self.assertEqual(cmd[voice_index], "hi-IN-MadhurNeural")
+        self.assertEqual(
+            run_generator.resolve_voice_name("hi", "hi-IN-SwaraNeural"),
+            "hi-IN-SwaraNeural",
+        )
+
     def test_cc_disabled_and_bgm_disabled(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             mpt_dir = Path(tmpdir)

@@ -37,6 +37,7 @@ Add these in **Settings → Secrets and variables → Actions**:
    - **`PIXABAY_API_KEY`** *(recommended)* — [Pixabay API Docs](https://pixabay.com/api/docs/)
    - **`PEXELS_API_KEY`** — [Pexels API](https://www.pexels.com/api/)
    - **`COVERR_API_KEY`** — [Coverr Developers](https://coverr.co/developers?ctx=header_navigation)
+3. **`HF_TOKEN`** *(optional, recommended for direct AI video)* — Hugging Face access token to reduce ZeroGPU quota limits. Add it under the same Actions secrets page; without it, generation may fail when anonymous ZeroGPU quota is exhausted.
 
 ## Enabling the Cloud Reels Studio (GitHub Pages)
 
