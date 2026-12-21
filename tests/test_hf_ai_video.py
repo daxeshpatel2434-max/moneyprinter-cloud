@@ -22,9 +22,18 @@ class TestHfAiVideo(unittest.TestCase):
         self.assertEqual(hf_ai_video.clamp_duration("10"), 5.0)
         self.assertEqual(hf_ai_video.clamp_duration("0.5"), 2.0)
         self.assertEqual(hf_ai_video.clamp_duration("invalid", default=4.0), 4.0)
-        self.assertEqual(hf_ai_video.clamp_num_clips("9"), 5)
+        self.assertEqual(hf_ai_video.clamp_num_clips("20"), 12)
         self.assertEqual(hf_ai_video.clamp_num_clips("0"), 1)
         self.assertEqual(hf_ai_video.clamp_num_clips("bad", default=2), 2)
+
+    def test_grounded_prompt_and_image_extraction(self) -> None:
+        grounded = hf_ai_video.build_grounded_visual_prompt("  Red sports car drifting in rain  ")
+        self.assertTrue(grounded.startswith("Red sports car drifting in rain"))
+        self.assertIn("no on-screen text", grounded)
+        self.assertEqual(
+            hf_ai_video.extract_image_path(({"path": "/tmp/keyframe.png"}, 42)),
+            "/tmp/keyframe.png",
+        )
 
     def test_split_scene_prompts(self) -> None:
         self.assertEqual(
