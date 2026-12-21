@@ -1023,6 +1023,7 @@
         <div style="font-size:11.5px;color:var(--vids-muted);margin-top:5px;">
           Select this repository and grant <strong>Contents: Read and write</strong> and <strong>Actions: Read and write</strong>. Save the new token here; it stays in this browser. Organization tokens may also need approval.
         </div>
+        <div id="tokenCheckMsg" style="font-size:12px;margin-top:8px;display:none;"></div>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <a class="btn btn-sm" id="repoSecretsLink" target="_blank" rel="noopener">Repo Secrets</a>
@@ -1150,12 +1151,54 @@
     }
     updateTokenUI();
 
-    document.getElementById("saveSetupBtn").addEventListener("click", () => {
+    function githubAuthHelp(status) {
+      if (status === 401) return "GitHub rejected this token (Bad credentials): it is wrong, expired or revoked. Create a new fine-grained token, paste ONLY the github_pat_... value in Cloud Setup and press Save.";
+      if (status === 403) return `This token cannot write to ${owner}/${repo}. Grant Contents: Read and write and Actions: Read and write for this repository; organization approval may also be required.`;
+      if (status === 404) return `GitHub cannot see ${owner}/${repo} with this token. Select this repository when creating the token.`;
+      return "";
+    }
+
+    document.getElementById("saveSetupBtn").addEventListener("click", async () => {
       const v = els.ghTokenInput.value.trim();
-      if (v) localStorage.setItem("crs_gh_token", v);
-      else localStorage.removeItem("crs_gh_token");
+      const msg = document.getElementById("tokenCheckMsg");
+      const showMsg = (text, ok) => {
+        msg.style.display = text ? "block" : "none";
+        msg.style.color = ok ? "#188038" : "#d93025";
+        msg.textContent = text;
+      };
+      if (!v) {
+        localStorage.removeItem("crs_gh_token");
+        updateTokenUI();
+        showMsg("", true);
+        document.getElementById("setupModal").classList.add("hidden");
+        return;
+      }
+      if (v.startsWith("hf_")) {
+        showMsg("That looks like a Hugging Face token. Here you need a GitHub token (github_pat_... or ghp_...).", false);
+        return;
+      }
+      showMsg("Checking token with GitHub...", true);
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+          headers: { Authorization: `Bearer ${v}`, Accept: "application/vnd.github+json" },
+        });
+        if (!res.ok) {
+          showMsg(githubAuthHelp(res.status) || `GitHub check failed (${res.status}).`, false);
+          return;
+        }
+        const info = await res.json();
+        if (info.permissions && info.permissions.push === false) {
+          showMsg(githubAuthHelp(403), false);
+          return;
+        }
+      } catch (e) {
+        showMsg("Could not reach GitHub to verify the token; saved anyway.", true);
+      }
+      localStorage.setItem("crs_gh_token", v);
       updateTokenUI();
+      showMsg("", true);
       document.getElementById("setupModal").classList.add("hidden");
+      setStatus("GitHub token verified and saved.", "ok");
     });
 
     // View switching (Vids Studio <-> Flow Home)
@@ -1583,14 +1626,7 @@
         } catch {
           apiMessage = responseText.slice(0, 200);
         }
-        let guidance = "";
-        if (putRes.status === 401) {
-          guidance = "GitHub rejected this token. Replace the saved token in Cloud Setup with a valid, unexpired token, then save it.";
-        } else if (putRes.status === 403) {
-          guidance = `This token cannot write to ${owner}/${repo}. Grant it repository access and Contents: Read and write; organization approval may also be required.`;
-        } else if (putRes.status === 404) {
-          guidance = `GitHub cannot access ${owner}/${repo} or the upload path. Check that the token includes this repository and the repository name is correct.`;
-        }
+        const guidance = githubAuthHelp(putRes.status);
         throw new Error([`Photo upload failed (${putRes.status}).`, guidance, apiMessage].filter(Boolean).join(" "));
       }
       scenes[activeSceneIdx].ugc_asset = safeName;
@@ -1707,7 +1743,7 @@
         );
         if (res.status !== 204) {
           const txt = await res.text();
-          throw new Error(`GitHub API ${res.status}: ${txt.slice(0, 160)}`);
+          throw new Error([githubAuthHelp(res.status), `GitHub API ${res.status}: ${txt.slice(0, 160)}`].filter(Boolean).join(" "));
         }
 
         const targetSec = totalSel > 0 ? totalSel : storyboard.reduce((a, x) => a + (x.duration_sec || 5), 0);
