@@ -667,6 +667,14 @@
           <textarea id="masterPrompt" rows="4" placeholder="Paste your exact word-for-word script (one scene per line or separated by ---), OR write a detailed prompt and click Build Scenes below!"></textarea>
         </div>
 
+        <div style="margin-bottom:10px;">
+          <label for="styleAnchor">
+            <span>Character &amp; Style Lock (Flow Ingredients — kept identical across all scenes)</span>
+            <span class="val">Consistency Lock</span>
+          </label>
+          <input id="styleAnchor" type="text" placeholder="e.g. Photorealistic 35mm cinema film, lone astronaut in white and orange spacesuit, moody twilight lighting" />
+        </div>
+
         <div class="grid-3">
           <div>
             <label for="defaultVisualSource">Default Visual Engine</label>
@@ -971,6 +979,7 @@
       scriptLocked: document.getElementById("scriptLocked"),
       voiceoverEnabled: document.getElementById("voiceoverEnabled"),
       masterPrompt: document.getElementById("masterPrompt"),
+      styleAnchor: document.getElementById("styleAnchor"),
       masterWordCount: document.getElementById("masterWordCount"),
       defaultVisualSource: document.getElementById("defaultVisualSource"),
       targetSceneCount: document.getElementById("targetSceneCount"),
@@ -1337,16 +1346,26 @@
                 <input type="number" min="1" max="30" step="0.5" value="${sc.duration_sec}" ${sc.duration_mode !== "strict" && voiceOn ? "disabled" : ""} oninput="updateSceneField(${idx}, 'duration_sec', Number(this.value))" />
               </div>
               <div>
-                <label>Camera Motion</label>
+                <label>Camera Shot (Flow Motion)</label>
                 <select onchange="updateSceneField(${idx}, 'camera_motion', this.value)">
-                  <option value="zoom_in" ${sc.camera_motion === "zoom_in" ? "selected" : ""}>Zoom In</option>
-                  <option value="zoom_out" ${sc.camera_motion === "zoom_out" ? "selected" : ""}>Zoom Out</option>
+                  <option value="zoom_in" ${sc.camera_motion === "zoom_in" ? "selected" : ""}>Dolly In (Zoom In)</option>
+                  <option value="zoom_out" ${sc.camera_motion === "zoom_out" ? "selected" : ""}>Dolly Out (Reveal)</option>
+                  <option value="tracking" ${sc.camera_motion === "tracking" ? "selected" : ""}>Tracking Shot</option>
+                  <option value="aerial" ${sc.camera_motion === "aerial" ? "selected" : ""}>Aerial Drone</option>
+                  <option value="handheld" ${sc.camera_motion === "handheld" ? "selected" : ""}>Handheld Cinema</option>
                   <option value="pan_left" ${sc.camera_motion === "pan_left" ? "selected" : ""}>Pan Left</option>
                   <option value="pan_right" ${sc.camera_motion === "pan_right" ? "selected" : ""}>Pan Right</option>
-                  <option value="static" ${sc.camera_motion === "static" ? "selected" : ""}>Static</option>
+                  <option value="static" ${sc.camera_motion === "static" ? "selected" : ""}>Static Tripod</option>
                 </select>
               </div>
             </div>
+
+            ${idx > 0 ? `
+              <div class="switch-chip" style="margin-bottom:8px;padding:6px 10px;">
+                <span style="font-size:12px;">🔗 <strong>Flow Scene Continuity:</strong> Start from Scene ${idx}'s last frame (Wan 2.2 I2V)</span>
+                <input type="checkbox" ${sc.continue_from_prev ? "checked" : ""} onchange="updateSceneField(${idx}, 'continue_from_prev', this.checked, true)" />
+              </div>
+            ` : ""}
 
             <div class="grid-3">
               <div>
@@ -1720,6 +1739,7 @@
         transition: els.videoTransition.value,
         visual_source: sc.visual_source || els.defaultVisualSource.value,
         ugc_asset: sc.ugc_asset || "",
+        continue_from_prev: Boolean(sc.continue_from_prev),
         seed: Number(sc.seed) || (42100 + i * 31),
       }));
 
@@ -1731,6 +1751,7 @@
         generation_mode: "flow_studio",
         script_locked: els.scriptLocked.checked,
         voiceover_enabled: voiceOn,
+        style_anchor: els.styleAnchor.value.trim(),
         visual_source: els.defaultVisualSource.value,
         default_scene_duration: Number(els.defaultDuration.value),
         pause_after_sec: Number(els.pauseAfterSec.value),
