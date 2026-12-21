@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       video_topic:
-        description: "Topic or exact AI video prompt (required unless custom script is in extra_options)"
+        description: "Topic or exact AI video prompt (required unless storyboard/script is in extra_options)"
         required: true
         type: string
       video_language:
@@ -16,7 +16,7 @@ on:
           - "en"
           - "hi"
       voice_name:
-        description: "Edge TTS voice (blank = auto-match: en-AU-NatashaNeural-Female or hi-IN-MadhurNeural)"
+        description: "Edge TTS voice (blank = auto-match)"
         required: false
         type: string
         default: ""
@@ -41,23 +41,27 @@ on:
         description: "Caption style preset"
         required: true
         type: choice
-        default: "viral_pop"
+        default: "karaoke_highlight"
         options:
+          - "karaoke_highlight"
+          - "flow_cinematic"
           - "viral_pop"
           - "pill_box"
           - "clean_sentence"
       video_transition:
-        description: "Transition between clips"
+        description: "Transition between scenes"
         required: true
         type: choice
-        default: "fade-in"
+        default: "fade"
         options:
+          - "fade"
+          - "dissolve"
           - "fade-in"
           - "zoom-in"
-          - "shuffle"
           - "slide-in"
           - "slide-out"
           - "zoom-out"
+          - "shuffle"
           - "none"
       voice_rate:
         description: "Voice speed (e.g. 1.0, 1.05, 1.15)"
@@ -73,7 +77,7 @@ on:
           - "true"
           - "false"
       extra_options:
-        description: "Optional JSON from Cloud Reels Studio (hf_ai_video, custom script, UGC, colors, stop_at)"
+        description: "JSON payload from FlowStudio Cloud (storyboard, strict timing, hf_ai_video, UGC, colors)"
         required: false
         type: string
         default: ""
@@ -87,7 +91,7 @@ concurrency:
 
 jobs:
   render-video:
-    name: Render Reel on Ubuntu Cloud Runner
+    name: Render Video on Ubuntu Cloud Runner
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -108,9 +112,9 @@ jobs:
           import json, os
           raw = os.environ.get("EXTRA_OPTIONS", "").strip()
           opts = json.loads(raw) if raw else {}
-          gen_mode = str(opts.get("generation_mode", "stock")).strip().lower()
-          if gen_mode not in {"stock", "ugc", "hf_ai_video"}:
-              gen_mode = "stock"
+          gen_mode = str(opts.get("generation_mode", "flow_studio")).strip().lower()
+          if gen_mode not in {"flow_studio", "stock", "ugc", "hf_ai_video"}:
+              gen_mode = "flow_studio"
           use_ugc = bool(opts.get("use_ugc", False))
           if gen_mode == "stock" and use_ugc:
               gen_mode = "ugc"
@@ -118,13 +122,15 @@ jobs:
           hf_duration = str(opts.get("hf_duration", "5"))
           hf_num_clips = str(opts.get("hf_num_clips", "1"))
           hf_input_image = str(opts.get("hf_input_image", "") or "").strip()
+          hf_ai_mode = str(opts.get("hf_ai_mode", "keyframe_i2v") or "keyframe_i2v").strip()
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"generation_mode={gen_mode}\n")
               fh.write(f"hf_add_voiceover={hf_add_voiceover}\n")
               fh.write(f"hf_duration={hf_duration}\n")
               fh.write(f"hf_num_clips={hf_num_clips}\n")
               fh.write(f"hf_input_image={hf_input_image}\n")
-          print(f"Mode: {gen_mode}, hf_add_voiceover={hf_add_voiceover}, hf_duration={hf_duration}, hf_num_clips={hf_num_clips}")
+              fh.write(f"hf_ai_mode={hf_ai_mode}\n")
+          print(f"Mode: {gen_mode}, hf_add_voiceover={hf_add_voiceover}, hf_ai_mode={hf_ai_mode}")
           PY
 
       - name: Verify required GitHub Secrets
@@ -137,9 +143,16 @@ jobs:
           COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
-          if [ "$GEN_MODE" = "hf_ai_video" ]; then
+          if [ "$GEN_MODE" = "flow_studio" ]; then
             if [ -z "$HF_TOKEN" ]; then
-              echo "::warning::HF_TOKEN is not set. Free ZeroGPU Spaces may heavily rate-limit anonymous calls. Add HF_TOKEN in Settings -> Secrets and variables -> Actions."
+              echo "::warning::HF_TOKEN is not set. Add HF_TOKEN in Settings -> Secrets and variables -> Actions for higher ZeroGPU quota."
+            fi
+            if [ -z "$GEMINI_API_KEY" ]; then
+              echo "::warning::GEMINI_API_KEY is not set. Auto-scene directing will fall back to deterministic prompt splitting."
+            fi
+          elif [ "$GEN_MODE" = "hf_ai_video" ]; then
+            if [ -z "$HF_TOKEN" ]; then
+              echo "::warning::HF_TOKEN is not set. Free ZeroGPU Spaces may heavily rate-limit anonymous calls."
             fi
             if [ "$HF_ADD_VOICE" = "true" ] && [ -z "$GEMINI_API_KEY" ]; then
               echo "::error::Missing GEMINI_API_KEY (required when adding AI voiceover to HF video)."
@@ -151,7 +164,7 @@ jobs:
               exit 1
             fi
             if [ "$GEN_MODE" = "stock" ] && [ -z "$PEXELS_API_KEY" ] && [ -z "$PIXABAY_API_KEY" ] && [ -z "$COVERR_API_KEY" ]; then
-              echo "::error::Missing stock video secret. Add PIXABAY_API_KEY (recommended), PEXELS_API_KEY, or COVERR_API_KEY in Settings -> Secrets and variables -> Actions."
+              echo "::error::Missing stock video secret. Add PIXABAY_API_KEY (recommended), PEXELS_API_KEY, or COVERR_API_KEY."
               exit 1
             fi
           fi
@@ -160,6 +173,48 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Install FFmpeg and subtitle fonts for FlowStudio
+        if: steps.mode.outputs.generation_mode == 'flow_studio'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fonts-noto-core || true
+          sudo apt-get install -y --no-install-recommends fonts-lohit-deva || true
+          ffmpeg -version | head -n 1
+
+      - name: Render FlowStudio exact-scene video
+        id: flow
+        if: steps.mode.outputs.generation_mode == 'flow_studio'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          VIDEO_TOPIC: ${{ inputs.video_topic }}
+          VIDEO_LANGUAGE: ${{ inputs.video_language }}
+          VOICE_NAME: ${{ inputs.voice_name }}
+          VIDEO_ASPECT: ${{ inputs.video_aspect }}
+          SUBTITLE_ENABLED: ${{ inputs.subtitle_enabled }}
+          SUBTITLE_STYLE: ${{ inputs.subtitle_style }}
+          VIDEO_TRANSITION: ${{ inputs.video_transition }}
+          VOICE_RATE: ${{ inputs.voice_rate }}
+          BGM_ENABLED: ${{ inputs.bgm_enabled }}
+          EXTRA_OPTIONS: ${{ inputs.extra_options }}
+        run: |
+          pip install --quiet edge-tts gradio_client
+          python3 scripts/flow_director.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --video-topic "$VIDEO_TOPIC" \
+            --video-language "$VIDEO_LANGUAGE" \
+            --voice-name "$VOICE_NAME" \
+            --video-aspect "$VIDEO_ASPECT" \
+            --subtitle-enabled "$SUBTITLE_ENABLED" \
+            --subtitle-style "$SUBTITLE_STYLE" \
+            --video-transition "$VIDEO_TRANSITION" \
+            --voice-rate "$VOICE_RATE" \
+            --bgm-enabled "$BGM_ENABLED" \
+            --extra-options "$EXTRA_OPTIONS" \
+            --output-file "$GITHUB_WORKSPACE/output/final-1.mp4"
 
       - name: Install FFmpeg for multi-clip merge
         if: steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_num_clips != '1' && steps.mode.outputs.hf_add_voiceover != 'true'
@@ -177,6 +232,7 @@ jobs:
           HF_DURATION: ${{ steps.mode.outputs.hf_duration }}
           HF_NUM_CLIPS: ${{ steps.mode.outputs.hf_num_clips }}
           HF_INPUT_IMAGE: ${{ steps.mode.outputs.hf_input_image }}
+          HF_AI_MODE: ${{ steps.mode.outputs.hf_ai_mode }}
         run: |
           pip install --quiet gradio_client
           python3 scripts/hf_ai_video.py \
@@ -184,6 +240,7 @@ jobs:
             --aspect "$VIDEO_ASPECT" \
             --duration "$HF_DURATION" \
             --num-clips "$HF_NUM_CLIPS" \
+            --ai-mode "$HF_AI_MODE" \
             --input-image "$HF_INPUT_IMAGE" \
             --repo-root "$GITHUB_WORKSPACE" \
             --output-file "$GITHUB_WORKSPACE/output/final-1.mp4"
@@ -193,7 +250,7 @@ jobs:
           fi
 
       - name: Install system dependencies (FFmpeg, ImageMagick)
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
+        if: steps.mode.outputs.generation_mode == 'stock' || steps.mode.outputs.generation_mode == 'ugc' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover == 'true')
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg imagemagick
@@ -201,7 +258,7 @@ jobs:
           convert -version | head -n 1 || magick -version | head -n 1
 
       - name: Patch ImageMagick policy.xml for MoviePy text rendering
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
+        if: steps.mode.outputs.generation_mode == 'stock' || steps.mode.outputs.generation_mode == 'ugc' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover == 'true')
         run: |
           for policy in /etc/ImageMagick-*/policy.xml; do
             if [ -f "$policy" ]; then
@@ -212,25 +269,25 @@ jobs:
           done
 
       - name: Install uv
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
+        if: steps.mode.outputs.generation_mode == 'stock' || steps.mode.outputs.generation_mode == 'ugc' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover == 'true')
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: false
 
       - name: Clone MoneyPrinterTurbo
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
+        if: steps.mode.outputs.generation_mode == 'stock' || steps.mode.outputs.generation_mode == 'ugc' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover == 'true')
         run: |
           git clone --depth 1 https://github.com/harry0703/MoneyPrinterTurbo.git "$MPT_DIR"
 
       - name: Install MoneyPrinterTurbo dependencies with uv
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
+        if: steps.mode.outputs.generation_mode == 'stock' || steps.mode.outputs.generation_mode == 'ugc' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover == 'true')
         working-directory: ${{ env.MPT_DIR }}
         run: |
           uv sync --frozen --python 3.11
 
       - name: Generate config.toml from GitHub Secrets
         id: config
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
+        if: steps.mode.outputs.generation_mode == 'stock' || steps.mode.outputs.generation_mode == 'ugc' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover == 'true')
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -242,15 +299,9 @@ jobs:
             --output "$MPT_DIR/config.toml" \
             --gemini-model "gemini-3.5-flash-lite"
 
-      - name: Inspect MoneyPrinterTurbo CLI options
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
-        working-directory: ${{ env.MPT_DIR }}
-        run: |
-          uv run --frozen python cli.py --help
-
       - name: Render video headlessly
         id: render
-        if: steps.mode.outputs.generation_mode != 'hf_ai_video' || steps.mode.outputs.hf_add_voiceover == 'true'
+        if: steps.mode.outputs.generation_mode == 'stock' || steps.mode.outputs.generation_mode == 'ugc' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover == 'true')
         env:
           GEN_MODE: ${{ steps.mode.outputs.generation_mode }}
           VIDEO_TOPIC: ${{ inputs.video_topic }}
@@ -286,16 +337,25 @@ jobs:
 
       - name: Select final output video
         id: final
-        if: (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover != 'true') || steps.render.outputs.stop_at == 'video'
+        if: steps.mode.outputs.generation_mode == 'flow_studio' || (steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_add_voiceover != 'true') || steps.render.outputs.stop_at == 'video'
         env:
           GEN_MODE: ${{ steps.mode.outputs.generation_mode }}
           HF_ADD_VOICE: ${{ steps.mode.outputs.hf_add_voiceover }}
+          FLOW_PATH: ${{ steps.flow.outputs.video_path }}
+          FLOW_SIZE: ${{ steps.flow.outputs.video_size_mb }}
+          FLOW_DUR: ${{ steps.flow.outputs.total_duration }}
+          FLOW_SCENES: ${{ steps.flow.outputs.scene_count }}
           HF_PATH: ${{ steps.hf.outputs.video_path }}
           HF_SIZE: ${{ steps.hf.outputs.video_size_mb }}
           MPT_PATH: ${{ steps.render.outputs.video_path }}
           MPT_SIZE: ${{ steps.render.outputs.video_size_mb }}
         run: |
-          if [ "$GEN_MODE" = "hf_ai_video" ] && [ "$HF_ADD_VOICE" != "true" ]; then
+          if [ "$GEN_MODE" = "flow_studio" ]; then
+            echo "video_path=$FLOW_PATH" >> "$GITHUB_OUTPUT"
+            echo "video_size_mb=$FLOW_SIZE" >> "$GITHUB_OUTPUT"
+            echo "total_duration=$FLOW_DUR" >> "$GITHUB_OUTPUT"
+            echo "scene_count=$FLOW_SCENES" >> "$GITHUB_OUTPUT"
+          elif [ "$GEN_MODE" = "hf_ai_video" ] && [ "$HF_ADD_VOICE" != "true" ]; then
             echo "video_path=$HF_PATH" >> "$GITHUB_OUTPUT"
             echo "video_size_mb=$HF_SIZE" >> "$GITHUB_OUTPUT"
           else
@@ -325,12 +385,14 @@ jobs:
           SUBTITLE_STYLE: ${{ inputs.subtitle_style }}
           VIDEO_TRANSITION: ${{ inputs.video_transition }}
           VIDEO_SIZE_MB: ${{ steps.final.outputs.video_size_mb }}
+          TOTAL_DURATION: ${{ steps.final.outputs.total_duration }}
+          SCENE_COUNT: ${{ steps.final.outputs.scene_count }}
         run: |
           TAG="reel-${{ github.run_number }}"
-          NOTES=$(printf "Mode: %s\nPrompt: %s\nLanguage: %s\nAspect: %s\nCC: %s (%s)\nTransition: %s\nSize: %s MB" \
-            "$GEN_MODE" "$VIDEO_TOPIC" "$VIDEO_LANGUAGE" "$VIDEO_ASPECT" "$SUBTITLE_ENABLED" "$SUBTITLE_STYLE" "$VIDEO_TRANSITION" "$VIDEO_SIZE_MB")
+          NOTES=$(printf "Mode: %s\nPrompt: %s\nScenes: %s\nDuration: %ss\nLanguage: %s\nAspect: %s\nCC: %s (%s)\nTransition: %s\nSize: %s MB" \
+            "$GEN_MODE" "$VIDEO_TOPIC" "${SCENE_COUNT:-auto}" "${TOTAL_DURATION:-auto}" "$VIDEO_LANGUAGE" "$VIDEO_ASPECT" "$SUBTITLE_ENABLED" "$SUBTITLE_STYLE" "$VIDEO_TRANSITION" "$VIDEO_SIZE_MB")
           gh release create "$TAG" "$VIDEO_PATH#final-1.mp4" \
-            --title "Reel #${{ github.run_number }}: ${VIDEO_TOPIC:0:80}" \
+            --title "Flow #${{ github.run_number }}: ${VIDEO_TOPIC:0:80}" \
             --notes "$NOTES" \
             --target "${{ github.sha }}"
           echo "Published streamable MP4 release: $TAG"
