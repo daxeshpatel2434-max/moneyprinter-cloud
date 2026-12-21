@@ -1,53 +1,46 @@
-# Cloud Reels Studio
+# FlowStudio Cloud (`moneyprinter-cloud`)
 
-Generate pro-quality Reels, YouTube Shorts, landscape videos, or square videos **100% free in the cloud** using [`harry0703/MoneyPrinterTurbo`](https://github.com/harry0703/MoneyPrinterTurbo), **GitHub Actions**, and a built-in **GitHub Pages Web Studio** — zero local PC CPU/GPU usage.
+Generate **Google Flow & Google Vids-style** AI videos, Reels, YouTube Shorts, and widescreen cinema **100% free in the cloud** using **GitHub Actions** and **GitHub Pages** — zero local PC CPU/GPU usage.
 
-## Features
+## Key Features
 
-- **Cloud Web Studio (`docs/index.html`)** — One visual dashboard with live caption preview, all controls, direct one-click cloud trigger, and inline MP4 video preview gallery.
-- **Pro Quality Captions** — Presets: `viral_pop` (word-by-word + `pop_spring` bounce), `pill_box` (dark rounded pill), `clean_sentence`, plus full color/size/position/outline control.
-- **CC On / Off Toggle** — Disable subtitles cleanly (`--no-subtitle-enabled`) anytime.
-- **UGC Local Clips Mode** — Drop your own `.mp4` / `.mov` / `.webm` clips into `assets/ugc/` to edit them with AI script, Edge TTS voiceover, captions, transitions, and music.
-- **Free Stock Footage** — Auto-selects **Pixabay** (recommended), **Pexels**, or **Coverr**.
-- **Direct MP4 Preview & Download** — Every rendered `final-1.mp4` is uploaded as a **GitHub Release** (streamable right inside the Studio!) and as a GitHub Actions Artifact.
+- **Exact Prompt-Matched Scene Generation (`scripts/flow_director.py` & `scripts/hf_ai_video.py`)**
+  - **Keyframe-First AI Cinema (Default)**: Generates prompt-accurate keyframes via `FLUX.1-schnell` / `SD 3.5 Turbo`, then animates each exact keyframe via `Wan 2.2 I2V` (with smooth 2.5D Ken Burns fallback if ZeroGPU video quota limits hit) — eliminating random or unrelated visuals.
+  - **Exact Stock Footage Mode**: Searches Pixabay/Pexels per scene using scene-matched keywords and aspect ratio without random shuffling.
+  - **UGC / Reference Animator**: Animate uploaded photos/clips from `assets/ugc/` per scene.
+- **Strict Word-for-Word Script Fidelity**
+  - With **Strict Word-for-Word Script** enabled, narration text is locked verbatim — Gemini is only used as a literal visual scene director and never alters a spoken word.
+- **Strict Per-Scene Timing & Zero-Drift Sync**
+  - Synthesizes each scene with Edge TTS, extracts exact `WordBoundary` timestamps, measures audio duration via `ffprobe`, and trims/pads/crossfades every video clip and `.ass` caption cue (`karaoke_highlight`, `flow_cinematic`, `viral_pop`, `pill_box`, `clean_sentence`) with `0ms` cumulative drift.
+- **Google Flow / Vids Web Studio (`docs/index.html`)**
+  - Interactive scene-by-scene storyboard cards, proportional timeline track, live browser storyboard playback preview, seed lock, and one-click GitHub Actions trigger + inline GitHub Releases video gallery.
 
 ## Project Structure
 
 ```text
 .
-├── .github/workflows/generate-video.yml   # Manual GitHub Actions workflow + Release publisher
-├── assets/ugc/README.md                   # Drop real UGC .mp4 clips here
+├── .github/workflows/generate-video.yml   # Cloud runner workflow (FlowStudio + legacy modes)
+├── assets/ugc/                            # Optional uploaded UGC photos/videos
 ├── docs/
-│   ├── index.html                         # GitHub Pages Cloud Reels Studio UI
+│   ├── index.html                         # FlowStudio Cloud web studio (GitHub Pages)
 │   └── .nojekyll
 ├── scripts/
-│   ├── generate_config.py                 # Generates validated config.toml from secrets
-│   └── run_generator.py                   # Pro headless wrapper for MoneyPrinterTurbo cli.py
+│   ├── flow_director.py                   # Exact scene, word-for-word script & strict timing engine
+│   ├── hf_ai_video.py                     # FLUX keyframe + Wan 2.2 I2V / LTX / Ken Burns helper
+│   ├── generate_config.py                 # Legacy MoneyPrinterTurbo config generator
+│   └── run_generator.py                   # Legacy MoneyPrinterTurbo headless wrapper
 ├── tests/
-│   └── test_generate_config.py            # Unit tests
+│   ├── test_flow_director.py
+│   ├── test_generate_config.py
+│   └── test_hf_ai_video.py
 └── README.md
 ```
 
-## GitHub Secrets Required
+## GitHub Secrets (Settings → Secrets and variables → Actions)
 
-Add these in **Settings → Secrets and variables → Actions**:
-
-1. **`GEMINI_API_KEY`** — Free key from [Google AI Studio](https://aistudio.google.com/app/apikey) (uses `gemini-3.5-flash-lite`).
-2. **One free stock-video key:**
-   - **`PIXABAY_API_KEY`** *(recommended)* — [Pixabay API Docs](https://pixabay.com/api/docs/)
-   - **`PEXELS_API_KEY`** — [Pexels API](https://www.pexels.com/api/)
-   - **`COVERR_API_KEY`** — [Coverr Developers](https://coverr.co/developers?ctx=header_navigation)
-3. **`HF_TOKEN`** *(optional, recommended for direct AI video)* — Hugging Face access token to reduce ZeroGPU quota limits. Add it under the same Actions secrets page; without it, generation may fail when anonymous ZeroGPU quota is exhausted.
-
-## Enabling the Cloud Reels Studio (GitHub Pages)
-
-1. Go to **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
-3. Branch: **`main`**, Folder: **`/docs`**, then click **Save**.
-4. Open `https://<your-username>.github.io/<repo-name>/`!
-
-> [!TIP]
-> To trigger renders directly from the Studio's **Generate on Cloud** button, create a [fine-grained Personal Access Token](https://github.com/settings/personal-access-tokens/new) scoped **only to this repo** with **`Actions: Read and write`**. The token is stored only in your browser's `localStorage`; your Gemini and Pixabay keys stay encrypted in GitHub Secrets.
+- **`GEMINI_API_KEY`** *(recommended)* — Used only to generate literal visual prompts for scenes without overwriting your locked script.
+- **`HF_TOKEN`** *(recommended)* — Hugging Face token for higher ZeroGPU quota on `FLUX.1-schnell` and `Wan 2.2`.
+- **`PIXABAY_API_KEY` / `PEXELS_API_KEY`** *(optional)* — Needed only for `Exact Stock Footage` or legacy stock mode.
 
 ## Local Tests
 
