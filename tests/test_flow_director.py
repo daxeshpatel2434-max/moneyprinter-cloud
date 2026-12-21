@@ -206,6 +206,22 @@ class FreeQualityTests(unittest.TestCase):
         self.assertEqual(flow_director.pick_voice("en", "", "male", "anything"), "en-IN-PrabhatNeural")
         self.assertEqual(flow_director.pick_voice("hi", "", "auto", "a mountain"), "hi-IN-MadhurNeural")
 
+    def test_gemini_fails_fast_after_limited_attempts(self) -> None:
+        from unittest import mock
+
+        calls: list[str] = []
+
+        def boom(req, timeout=None):
+            calls.append(req.full_url.split("models/")[1].split(":")[0])
+            self.assertEqual(timeout, flow_director.GEMINI_TIMEOUT_SEC)
+            raise TimeoutError("slow")
+
+        with mock.patch.object(flow_director, "gemini_model_candidates", return_value=["a", "b", "c", "d", "e"]), \
+             mock.patch.object(flow_director.urllib.request, "urlopen", side_effect=boom):
+            with self.assertRaises(RuntimeError):
+                flow_director._gemini_generate_json("x", "key")
+        self.assertEqual(calls, ["a", "b", "c"])
+
     def test_rank_gemini_models_prefers_stable_flash(self) -> None:
         ranked = flow_director.rank_gemini_models([
             "gemini-3.5-flash-preview", "gemini-3.5-flash-lite", "gemini-3.5-flash",

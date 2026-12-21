@@ -57,6 +57,36 @@ class TestHfAiVideo(unittest.TestCase):
         t2v = [name for name, _ in hf_ai_video.select_provider_chain(False)]
         self.assertNotIn("wangfuyun/AnimateLCM-SVD", t2v)
 
+    def test_check_hf_token_missing(self) -> None:
+        self.assertEqual(hf_ai_video.check_hf_token(None), "missing")
+        self.assertEqual(hf_ai_video.check_hf_token(""), "missing")
+
+    def test_keyframe_failure_reuses_previous_frame_instead_of_crashing(self) -> None:
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            prev = work / "prev.jpg"
+            prev.write_bytes(b"x")
+            out = work / "clip.mp4"
+            with mock.patch.object(hf_ai_video, "generate_keyframe_image", side_effect=RuntimeError("quota")), \
+                 mock.patch.object(hf_ai_video, "render_ken_burns_clip", return_value=out) as kb:
+                result = hf_ai_video.generate_scene_clip(
+                    prompt="a woman drinks chai", width=576, height=1024, duration=3.0,
+                    negative_prompt="", input_image=None, hf_token=None, seed=1,
+                    work_dir=work, output_path=out, fallback_image=prev,
+                )
+            self.assertEqual(result, out)
+            self.assertEqual(kb.call_args.kwargs["image_path"], prev)
+            self.assertTrue(hf_ai_video.LAST_CLIP_USED_FALLBACK)
+            with mock.patch.object(hf_ai_video, "generate_keyframe_image", side_effect=RuntimeError("quota")):
+                with self.assertRaises(RuntimeError):
+                    hf_ai_video.generate_scene_clip(
+                        prompt="x", width=576, height=1024, duration=3.0, negative_prompt="",
+                        input_image=None, hf_token=None, seed=1, work_dir=work, output_path=out,
+                    )
+
     def test_extract_video_path_variants(self) -> None:
         self.assertEqual(hf_ai_video.extract_video_path("/tmp/out.mp4"), "/tmp/out.mp4")
         self.assertEqual(
