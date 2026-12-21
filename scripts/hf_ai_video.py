@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Generate real moving AI video clips using free Hugging Face ZeroGPU Spaces.
+"""Generate prompt-accurate AI video clips via Hugging Face ZeroGPU Spaces.
 
-Supports:
-- Single clip (2-5s) OR multi-clip generation (1-5 clips) merged via FFmpeg
-  into one smooth MP4 (e.g., 4 x 5s = 20s AI Reel!).
-- Separate scenes using `---` on its own line (optional); otherwise generates
-  multiple varied clips from the same prompt with different random seeds.
-- Image-to-Video priority:
-    1. zerogpu-aoti/wan2-2-fp8da-aoti-faster  (best face/UGC quality)
-    2. multimodalart/wan2-1-fast
-    3. Lightricks/ltx-video-distilled
-- Text-to-Video priority:
-    1. multimodalart/wan2-1-fast
-    2. Lightricks/ltx-video-distilled
+Supports three AI visual generation strategies:
+- ``keyframe_i2v`` (default, highest prompt fidelity):
+    1. Generate a prompt-accurate keyframe image via FLUX.1-schnell / SD 3.5 Turbo.
+    2. Animate the exact keyframe using Wan 2.2 / Wan 2.1 / LTX-Video Image-to-Video.
+    3. Fall back cleanly to smooth 2.5D Ken Burns camera motion if video Spaces quota out.
+- ``direct_t2v``:
+    Direct Text-to-Video via Wan 2.1 Fast / LTX-Video Distilled.
+- ``keyframe_motion``:
+    Ultra-accurate AI keyframe + deterministic FFmpeg 2.5D camera motion (exact timing).
 
-Reads optional HF_TOKEN from environment for higher ZeroGPU quota and fewer
+Reads optional ``HF_TOKEN`` from environment for higher ZeroGPU quota and fewer
 rate limits (free Hugging Face account, no credit card required).
 """
 
@@ -33,7 +30,7 @@ from typing import Any
 
 DEFAULT_NEGATIVE_PROMPT = (
     "worst quality, low quality, blurry, jittery, distorted face, deformed hands, "
-    "inconsistent motion, static picture, watermark, text, logo, subtitles"
+    "inconsistent motion, static picture, watermark, text, logo, subtitles, signature"
 )
 
 ASPECT_DIMENSIONS = {
@@ -50,7 +47,7 @@ LTX_DIMENSIONS = {
 
 
 def resolve_dimensions(aspect: str) -> tuple[int, int]:
-    """Return (width, height) dimensions for Wan / general video Spaces."""
+    """Return (width, height) dimensions for Wan / FLUX / general video Spaces."""
     return ASPECT_DIMENSIONS.get(aspect, ASPECT_DIMENSIONS["9:16"])
 
 
@@ -60,7 +57,7 @@ def resolve_ltx_dimensions(aspect: str) -> tuple[int, int]:
 
 
 def clamp_duration(value: Any, default: float = 5.0) -> float:
-    """Keep duration per clip within safe free ZeroGPU limits (2-5 seconds)."""
+    """Keep duration per ZeroGPU clip within safe free limits (2-5 seconds)."""
     try:
         seconds = float(value)
     except (TypeError, ValueError):
@@ -69,22 +66,38 @@ def clamp_duration(value: Any, default: float = 5.0) -> float:
 
 
 def clamp_num_clips(value: Any, default: int = 1) -> int:
-    """Keep clip count within safe ZeroGPU quota limits (1-5 clips)."""
+    """Keep clip count within safe ZeroGPU quota limits (1-12 clips)."""
     try:
         count = int(value)
     except (TypeError, ValueError):
         return default
-    return max(1, min(5, count))
+    return max(1, min(12, count))
 
 
 def split_scene_prompts(prompt: str, num_clips: int) -> list[str]:
-    """Split a prompt on `---` into per-clip prompts, repeating if fewer than num_clips."""
+    """Split a prompt on `---` into per-clip prompts, cycling if fewer than num_clips."""
     parts = [p.strip() for p in prompt.split("\n---\n") if p.strip()]
     if len(parts) == 1 and "---" in prompt:
         parts = [p.strip() for p in prompt.split("---") if p.strip()]
     if not parts:
         return [prompt.strip()] * num_clips
     return [parts[i % len(parts)] for i in range(num_clips)]
+
+
+def build_grounded_visual_prompt(prompt: str, style_hint: str = "") -> str:
+    """Normalize a visual prompt so the subject/action stays front-loaded and concrete."""
+    cleaned = " ".join((prompt or "").split()).strip()
+    if not cleaned:
+        return ""
+    extras: list[str] = []
+    lower = cleaned.lower()
+    if style_hint and style_hint.lower() not in lower:
+        extras.append(style_hint.strip())
+    if "no text" not in lower and "without text" not in lower:
+        extras.append("cinematic lighting, sharp focus, realistic motion, no on-screen text")
+    if not extras:
+        return cleaned
+    return f"{cleaned}, {', '.join(extras)}"
 
 
 def extract_video_path(result: Any) -> str:
@@ -111,6 +124,31 @@ def extract_video_path(result: Any) -> str:
     raise ValueError(f"Could not extract video path from Gradio response: {result!r}")
 
 
+def extract_image_path(result: Any) -> str:
+    """Extract the local image file path returned by Gradio image endpoints."""
+    if isinstance(result, str) and result.strip():
+        return result.strip()
+    if isinstance(result, dict):
+        for key in ("path", "image", "name", "url"):
+            val = result.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+            if isinstance(val, dict):
+                try:
+                    return extract_image_path(val)
+                except ValueError:
+                    continue
+    if isinstance(result, (list, tuple)):
+        for item in result:
+            try:
+                found = extract_image_path(item)
+            except ValueError:
+                continue
+            if found:
+                return found
+    raise ValueError(f"Could not extract image path from Gradio response: {result!r}")
+
+
 def _make_client(space_id: str, hf_token: str | None):
     from gradio_client import Client
 
@@ -122,6 +160,106 @@ def _make_client(space_id: str, hf_token: str | None):
         elif "hf_token" in params:
             kwargs["hf_token"] = hf_token
     return Client(space_id, **kwargs)
+
+
+def run_flux_schnell_image(
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    hf_token: str | None,
+    seed: int,
+) -> str:
+    """Generate a high-precision keyframe via black-forest-labs/FLUX.1-schnell."""
+    client = _make_client("black-forest-labs/FLUX.1-schnell", hf_token)
+    print(f"Calling black-forest-labs/FLUX.1-schnell /infer ({width}x{height}, seed={seed})...")
+    result = client.predict(
+        prompt=prompt,
+        seed=seed,
+        randomize_seed=False,
+        width=width,
+        height=height,
+        num_inference_steps=4,
+        api_name="/infer",
+    )
+    return extract_image_path(result)
+
+
+def run_sd35_turbo_image(
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    negative_prompt: str,
+    hf_token: str | None,
+    seed: int,
+) -> str:
+    """Fallback keyframe generator via stabilityai/stable-diffusion-3.5-large-turbo."""
+    client = _make_client("stabilityai/stable-diffusion-3.5-large-turbo", hf_token)
+    print(f"Calling stabilityai/stable-diffusion-3.5-large-turbo /infer ({width}x{height}, seed={seed})...")
+    result = client.predict(
+        prompt=prompt,
+        negative_prompt=negative_prompt,
+        seed=seed,
+        randomize_seed=False,
+        width=width,
+        height=height,
+        guidance_scale=0.0,
+        num_inference_steps=4,
+        api_name="/infer",
+    )
+    return extract_image_path(result)
+
+
+def generate_keyframe_image(
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    negative_prompt: str,
+    hf_token: str | None,
+    seed: int,
+    output_path: Path,
+) -> Path:
+    """Generate a prompt-faithful keyframe image and copy it to output_path."""
+    errors: list[str] = []
+    attempts = [
+        (
+            "black-forest-labs/FLUX.1-schnell",
+            lambda: run_flux_schnell_image(
+                prompt=prompt,
+                width=width,
+                height=height,
+                hf_token=hf_token,
+                seed=seed,
+            ),
+        ),
+        (
+            "stabilityai/stable-diffusion-3.5-large-turbo",
+            lambda: run_sd35_turbo_image(
+                prompt=prompt,
+                width=width,
+                height=height,
+                negative_prompt=negative_prompt,
+                hf_token=hf_token,
+                seed=seed,
+            ),
+        ),
+    ]
+    for label, fn in attempts:
+        try:
+            img_src = fn()
+            if img_src and Path(img_src).is_file():
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(img_src, output_path)
+                return output_path
+            errors.append(f"{label} returned missing image: {img_src!r}")
+        except Exception as exc:
+            msg = f"{label} failed: {exc}"
+            print(f"Warning: {msg}", file=sys.stderr)
+            errors.append(msg)
+
+    raise RuntimeError("All keyframe image Spaces failed:\n" + "\n".join(f"  - {e}" for e in errors))
 
 
 def run_wan22_i2v(
@@ -249,7 +387,7 @@ def run_wan_fallback(
 
 
 def select_provider_chain(has_input_image: bool) -> list[tuple[str, Any]]:
-    """Prefer Wan 2.2 for Image-to-Video (much higher face/UGC quality)."""
+    """Prefer Wan 2.2 for Image-to-Video (much higher face/UGC/keyframe quality)."""
     if has_input_image:
         return [
             ("zerogpu-aoti/wan2-2-fp8da-aoti-faster", run_wan22_i2v),
@@ -273,6 +411,76 @@ def resolve_input_image(repo_root: Path, filename: str) -> Path | None:
     if not candidate.is_file():
         raise FileNotFoundError(f"Input UGC image not found: {candidate}")
     return candidate
+
+
+def render_ken_burns_clip(
+    image_path: Path,
+    output_path: Path,
+    duration: float,
+    width: int,
+    height: int,
+    motion: str = "zoom_in",
+    fps: int = 24,
+) -> Path:
+    """Animate a still keyframe into a smooth exact-duration MP4 clip via FFmpeg."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg is required for keyframe motion rendering, but was not found on PATH.")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    frames = max(24, int(round(max(0.5, duration) * fps)))
+    motion_norm = (motion or "zoom_in").strip().lower()
+    if motion_norm == "auto":
+        motion_norm = "zoom_in"
+
+    # Supersample to 2x before zoompan so sub-pixel pans/zooms never jitter.
+    up_w = width * 2
+    up_h = height * 2
+
+    if motion_norm == "static":
+        vf = (
+            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},fps={fps},format=yuv420p"
+        )
+        cmd = [
+            ffmpeg, "-y", "-loop", "1", "-t", f"{duration:.3f}",
+            "-i", str(image_path), "-vf", vf,
+            "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "19",
+            "-movflags", "+faststart", str(output_path),
+        ]
+    else:
+        if motion_norm == "zoom_out":
+            z_expr = "max(1.0,1.14-0.14*on/max(1,duration-1))"
+            x_expr = "iw/2-(iw/zoom/2)"
+            y_expr = "ih/2-(ih/zoom/2)"
+        elif motion_norm == "pan_left":
+            z_expr = "1.12"
+            x_expr = "(iw-iw/zoom)*(1-on/max(1,duration-1))"
+            y_expr = "ih/2-(ih/zoom/2)"
+        elif motion_norm == "pan_right":
+            z_expr = "1.12"
+            x_expr = "(iw-iw/zoom)*(on/max(1,duration-1))"
+            y_expr = "ih/2-(ih/zoom/2)"
+        else:  # zoom_in
+            z_expr = "min(1.14,1.0+0.14*on/max(1,duration-1))"
+            x_expr = "iw/2-(iw/zoom/2)"
+            y_expr = "ih/2-(ih/zoom/2)"
+
+        vf = (
+            f"scale={up_w}:{up_h}:force_original_aspect_ratio=increase,"
+            f"crop={up_w}:{up_h},"
+            f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':"
+            f"d={frames}:s={width}x{height}:fps={fps},"
+            f"trim=duration={duration:.3f},setpts=PTS-STARTPTS,format=yuv420p"
+        )
+        cmd = [
+            ffmpeg, "-y", "-i", str(image_path), "-vf", vf,
+            "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "19",
+            "-movflags", "+faststart", str(output_path),
+        ]
+
+    subprocess.run(cmd, check=True)
+    return output_path
 
 
 def merge_clips_ffmpeg(clip_paths: list[Path], output_file: Path, width: int, height: int) -> None:
@@ -382,14 +590,117 @@ def generate_single_clip(
     )
 
 
+def generate_scene_clip(
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    duration: float,
+    negative_prompt: str,
+    input_image: Path | None,
+    hf_token: str | None,
+    seed: int,
+    ai_mode: str = "keyframe_i2v",
+    camera_motion: str = "zoom_in",
+    work_dir: Path,
+    output_path: Path,
+) -> Path:
+    """Generate a prompt-grounded AI video clip using the requested strategy.
+
+    Strategies:
+    - ``keyframe_i2v``: FLUX.1-schnell keyframe -> Wan 2.2 I2V -> Ken Burns fallback.
+    - ``keyframe_motion``: FLUX.1-schnell keyframe -> smooth FFmpeg Ken Burns motion.
+    - ``direct_t2v``: Direct Wan 2.1 / LTX Text-to-Video (falls back to keyframe if T2V fails).
+    """
+    grounded_prompt = build_grounded_visual_prompt(prompt)
+    mode = (ai_mode or "keyframe_i2v").strip().lower()
+    if mode not in {"keyframe_i2v", "keyframe_motion", "direct_t2v"}:
+        mode = "keyframe_i2v"
+
+    if mode == "direct_t2v" and input_image is None:
+        try:
+            src = generate_single_clip(
+                prompt=grounded_prompt,
+                width=width,
+                height=height,
+                duration=clamp_duration(duration),
+                negative_prompt=negative_prompt,
+                input_image=None,
+                hf_token=hf_token,
+                seed=seed,
+            )
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, output_path)
+            return output_path
+        except Exception as exc:
+            print(
+                f"Warning: direct_t2v failed ({exc}); falling back to keyframe_i2v for prompt accuracy.",
+                file=sys.stderr,
+            )
+            mode = "keyframe_i2v"
+
+    keyframe_path = input_image
+    if keyframe_path is None:
+        keyframe_path = work_dir / f"keyframe_{seed}.png"
+        generate_keyframe_image(
+            prompt=grounded_prompt,
+            width=width,
+            height=height,
+            negative_prompt=negative_prompt,
+            hf_token=hf_token,
+            seed=seed,
+            output_path=keyframe_path,
+        )
+
+    if mode == "keyframe_motion":
+        return render_ken_burns_clip(
+            image_path=keyframe_path,
+            output_path=output_path,
+            duration=max(1.0, float(duration)),
+            width=width,
+            height=height,
+            motion=camera_motion,
+        )
+
+    # keyframe_i2v: animate the exact keyframe with Wan 2.2 / Wan 2.1 / LTX I2V
+    try:
+        src = generate_single_clip(
+            prompt=grounded_prompt,
+            width=width,
+            height=height,
+            duration=clamp_duration(duration),
+            negative_prompt=negative_prompt,
+            input_image=keyframe_path,
+            hf_token=hf_token,
+            seed=seed,
+        )
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, output_path)
+        return output_path
+    except Exception as exc:
+        print(
+            f"Warning: I2V Spaces unavailable ({exc}); animating exact AI keyframe with smooth camera motion.",
+            file=sys.stderr,
+        )
+        return render_ken_burns_clip(
+            image_path=keyframe_path,
+            output_path=output_path,
+            duration=max(1.0, float(duration)),
+            width=width,
+            height=height,
+            motion=camera_motion,
+        )
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate 1-5 direct moving AI video clips via Hugging Face ZeroGPU and merge them."
+        description="Generate prompt-accurate AI video clips via Hugging Face ZeroGPU and merge them."
     )
     parser.add_argument("--prompt", required=True, help="Exact scene prompt (use --- to separate scenes)")
     parser.add_argument("--aspect", choices=["9:16", "16:9", "1:1"], default="9:16")
     parser.add_argument("--duration", default="5", help="Duration per clip in seconds (2-5)")
-    parser.add_argument("--num-clips", default="1", help="Number of clips to generate and merge (1-5)")
+    parser.add_argument("--num-clips", default="1", help="Number of clips to generate and merge (1-12)")
+    parser.add_argument("--ai-mode", choices=["keyframe_i2v", "direct_t2v", "keyframe_motion"], default="keyframe_i2v")
     parser.add_argument("--negative-prompt", default=DEFAULT_NEGATIVE_PROMPT)
     parser.add_argument("--input-image", default="", help="Optional filename inside assets/ugc/")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
@@ -411,16 +722,18 @@ def main(argv: list[str] | None = None) -> int:
     input_image = resolve_input_image(args.repo_root.resolve(), args.input_image)
     scene_prompts = split_scene_prompts(prompt, num_clips)
 
-    print(f"Generating {num_clips} clip(s) x {duration:.1f}s ({width}x{height})...")
+    print(f"Generating {num_clips} clip(s) x {duration:.1f}s ({width}x{height}, mode={args.ai_mode})...")
     with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
         saved_clips: list[Path] = []
         base_seed = random.randint(1, 999999)
         for idx, scene_prompt in enumerate(scene_prompts, start=1):
             seed = base_seed + idx * 17
             print(f"\n--- Clip {idx}/{num_clips} (seed={seed}) ---")
             print(f"Prompt: {scene_prompt[:140]}")
+            local_clip = tmp / f"clip_{idx}.mp4"
             try:
-                src = generate_single_clip(
+                generate_scene_clip(
                     prompt=scene_prompt,
                     width=width,
                     height=height,
@@ -429,6 +742,9 @@ def main(argv: list[str] | None = None) -> int:
                     input_image=input_image,
                     hf_token=hf_token,
                     seed=seed,
+                    ai_mode=args.ai_mode,
+                    work_dir=tmp,
+                    output_path=local_clip,
                 )
             except Exception as exc:
                 if saved_clips:
@@ -440,8 +756,6 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Error: {exc}", file=sys.stderr)
                 return 1
 
-            local_clip = Path(tmpdir) / f"clip_{idx}.mp4"
-            shutil.copy2(src, local_clip)
             saved_clips.append(local_clip)
             print(f"Saved clip {idx}: {local_clip.stat().st_size / (1024 * 1024):.2f} MB")
 
