@@ -65,6 +65,18 @@ XFADE_MAP = {
 }
 
 
+SHOT_MOTION_PROMPTS = {
+    "zoom_in": "smooth cinematic dolly-in camera movement",
+    "zoom_out": "smooth cinematic dolly-out reveal shot",
+    "pan_left": "smooth horizontal camera pan left",
+    "pan_right": "smooth horizontal tracking shot panning right",
+    "static": "locked-off tripod cinema shot with natural subject motion",
+    "tracking": "smooth Steadicam tracking shot following the subject",
+    "aerial": "sweeping cinematic aerial drone shot",
+    "handheld": "natural handheld cinema camera movement, shallow depth of field",
+}
+
+
 @dataclass
 class WordTiming:
     text: str
@@ -81,10 +93,11 @@ class SceneSpec:
     negative_prompt: str = hf_ai_video.DEFAULT_NEGATIVE_PROMPT
     duration_mode: str = "auto_voice"  # "auto_voice" | "strict"
     duration_sec: float = 4.0
-    camera_motion: str = "zoom_in"  # auto | zoom_in | zoom_out | pan_left | pan_right | static
+    camera_motion: str = "zoom_in"  # zoom_in | zoom_out | pan_left | pan_right | static | tracking | aerial | handheld
     transition: str = "fade"  # cut | fade | dissolve | slideleft | zoomin
     visual_source: str = "ai_keyframe_i2v"  # ai_keyframe_i2v | ai_keyframe_motion | ai_direct_t2v | stock_exact | ugc_asset
     ugc_asset: str = ""
+    continue_from_prev: bool = False
     seed: int = 0
 
 
@@ -366,6 +379,7 @@ def resolve_storyboard(
         default_visual_source = "ai_keyframe_i2v"
     default_dur = clamp_float(extra_opts.get("default_scene_duration"), 4.0, 1.5, 20.0)
     default_transition = str(extra_opts.get("video_transition", "fade") or "fade").strip().lower()
+    style_anchor = str(extra_opts.get("style_anchor", "") or "").strip()
     base_seed = clamp_int(extra_opts.get("seed"), random.randint(1000, 999999), 1, 2147483647)
 
     raw_scenes = extra_opts.get("storyboard")
@@ -386,13 +400,14 @@ def resolve_storyboard(
                 dur_mode = "strict"
             dur_sec = clamp_float(item.get("duration_sec"), default_dur, 1.0, 30.0)
             cam = str(item.get("camera_motion", "zoom_in") or "zoom_in").strip().lower()
-            if cam not in {"auto", "zoom_in", "zoom_out", "pan_left", "pan_right", "static"}:
+            if cam not in {"auto", "zoom_in", "zoom_out", "pan_left", "pan_right", "static", "tracking", "aerial", "handheld"}:
                 cam = "zoom_in"
             trans = str(item.get("transition", default_transition) or default_transition).strip().lower()
             vsrc = str(item.get("visual_source", default_visual_source) or default_visual_source).strip().lower()
             if vsrc not in {"ai_keyframe_i2v", "ai_keyframe_motion", "ai_direct_t2v", "stock_exact", "ugc_asset"}:
                 vsrc = default_visual_source
             ugc_asset = str(item.get("ugc_asset", "") or "").strip()
+            cont_prev = bool(item.get("continue_from_prev", False))
             seed = clamp_int(item.get("seed"), base_seed + idx * 31, 1, 2147483647)
             if not narr and not vis and not ugc_asset:
                 continue
@@ -409,6 +424,7 @@ def resolve_storyboard(
                     transition=trans,
                     visual_source=vsrc,
                     ugc_asset=ugc_asset,
+                    continue_from_prev=cont_prev,
                     seed=seed,
                 )
             )
@@ -449,7 +465,39 @@ def resolve_storyboard(
     for s in scenes:
         if s.camera_motion == "auto":
             s.camera_motion = ("zoom_in", "pan_right", "zoom_out", "pan_left")[(s.index - 1) % 4]
+        s.visual_prompt = compile_flow_visual_prompt(s.visual_prompt, style_anchor=style_anchor, camera_motion=s.camera_motion)
     return scenes
+
+
+def compile_flow_visual_prompt(visual_prompt: str, *, style_anchor: str = "", camera_motion: str = "") -> str:
+    """Apply consistent Flow character/style anchor and camera shot direction to a scene prompt."""
+    parts: list[str] = []
+    anchor = (style_anchor or "").strip()
+    base = (visual_prompt or "").strip()
+    if anchor and anchor.lower() not in base.lower():
+        parts.append(anchor)
+    if base:
+        parts.append(base)
+    shot_desc = SHOT_MOTION_PROMPTS.get((camera_motion or "").strip().lower(), "")
+    if shot_desc and shot_desc.lower() not in base.lower():
+        parts.append(shot_desc)
+    return ", ".join(parts)
+
+
+def extract_last_frame(video_path: Path, out_image: Path) -> Path | None:
+    """Extract the final frame of a generated scene clip for Google Flow-style frame continuity."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg or not video_path.is_file():
+        return None
+    out_image.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        ffmpeg, "-y", "-sseof", "-0.12", "-i", str(video_path),
+        "-frames:v", "1", "-q:v", "2", str(out_image),
+    ]
+    res = subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if res.returncode == 0 and out_image.is_file() and out_image.stat().st_size > 0:
+        return out_image
+    return None
 
 
 def probe_duration(media_path: Path) -> float:
@@ -738,6 +786,7 @@ def produce_scene_video(
     repo_root: Path,
     tail_pad_sec: float,
     work_dir: Path,
+    prev_last_frame: Path | None = None,
 ) -> Path:
     """Generate or fetch the exact visual clip for one scene and fit it to exact duration."""
     spec = prepared.spec
@@ -746,6 +795,7 @@ def produce_scene_video(
 
     ai_w, ai_h = hf_ai_video.resolve_dimensions(aspect)
     source = spec.visual_source
+    ken_burns_motion = spec.camera_motion if spec.camera_motion in {"zoom_in", "zoom_out", "pan_left", "pan_right", "static"} else "zoom_in"
 
     if source == "ugc_asset" and spec.ugc_asset:
         asset_path = hf_ai_video.resolve_input_image(repo_root, spec.ugc_asset)
@@ -800,17 +850,18 @@ def produce_scene_video(
             "ai_keyframe_motion": "keyframe_motion",
             "ai_direct_t2v": "direct_t2v",
         }
+        seed_image = prev_last_frame if (spec.continue_from_prev and prev_last_frame is not None) else None
         hf_ai_video.generate_scene_clip(
             prompt=spec.visual_prompt,
             width=ai_w,
             height=ai_h,
             duration=prepared.scene_duration,
             negative_prompt=spec.negative_prompt,
-            input_image=None,
+            input_image=seed_image,
             hf_token=hf_token,
             seed=spec.seed,
-            ai_mode=ai_mode_map.get(source, "keyframe_i2v"),
-            camera_motion=spec.camera_motion,
+            ai_mode="keyframe_i2v" if seed_image is not None else ai_mode_map.get(source, "keyframe_i2v"),
+            camera_motion=ken_burns_motion,
             work_dir=work_dir,
             output_path=raw_clip,
         )
@@ -1215,6 +1266,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Exact timing: audio={ps.audio_duration:.2f}s -> scene={ps.scene_duration:.2f}s")
             prepared.append(ps)
 
+        prev_last_frame: Path | None = None
         for idx, ps in enumerate(prepared):
             is_last = idx == len(prepared) - 1
             has_xfade = not is_last and bool(XFADE_MAP.get(ps.spec.transition, ""))
@@ -1230,7 +1282,10 @@ def main(argv: list[str] | None = None) -> int:
                 repo_root=args.repo_root.resolve(),
                 tail_pad_sec=pad,
                 work_dir=work,
+                prev_last_frame=prev_last_frame,
             )
+            if not is_last:
+                prev_last_frame = extract_last_frame(ps.video_path, work / f"scene_{ps.spec.index}_last.jpg")
 
         sub_enabled = str(args.subtitle_enabled).strip().lower() in {"1", "true", "yes", "on"}
         sub_style = str(extra_opts.get("subtitle_style", args.subtitle_style) or "karaoke_highlight")
