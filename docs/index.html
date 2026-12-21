@@ -3,946 +3,1025 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FlowStudio Cloud — Exact Scene &amp; Script Video Generator</title>
+  <title>FlowStudio — Google Vids &amp; Flow Style Cloud Video</title>
   <style>
     :root {
-      --bg: #08090e;
-      --surface: #10121b;
-      --surface-2: #171a26;
-      --surface-3: #1e2333;
-      --border: rgba(255, 255, 255, 0.085);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --text: #f3f5fc;
-      --muted: #939db8;
-      --accent: #6366f1;
-      --accent-2: #22d3ee;
-      --ok: #10b981;
-      --warn: #f59e0b;
-      --err: #ef4444;
-      --radius: 14px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --vids-bg: #f4f7fb;
+      --vids-card: #ffffff;
+      --vids-border: #dce3ee;
+      --vids-text: #1f2937;
+      --vids-muted: #5f6368;
+      --g-blue: #1a73e8;
+      --g-blue-soft: #e8f0fe;
+      --g-blue-hover: #1557b0;
+      --ok: #137333;
+      --warn: #b06000;
+      --err: #c5221f;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(900px 480px at 85% -10%, rgba(99, 102, 241, 0.18), transparent 60%),
-        radial-gradient(700px 420px at 10% 0%, rgba(34, 211, 238, 0.10), transparent 55%),
-        var(--bg);
-      color: var(--text);
+      font-family: "Google Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--vids-bg);
+      color: var(--vids-text);
       min-height: 100vh;
     }
-    /* Top Google Flow / Vids Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: rgba(8, 9, 14, 0.84);
-      backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #6366f1, #22d3ee);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 16px;
-      color: #fff;
-      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
-    }
-    .brand-meta h1 {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .brand-meta p {
-      margin: 1px 0 0;
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-    .pill.ok {
-      background: rgba(16, 185, 129, 0.13);
-      border-color: rgba(16, 185, 129, 0.35);
-      color: #6ee7b7;
-    }
-    .pill.cyan {
-      background: rgba(34, 211, 238, 0.12);
-      border-color: rgba(34, 211, 238, 0.32);
-      color: #67e8f9;
-    }
-    .topbar-center {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .aspect-switch {
-      display: inline-flex;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-      gap: 2px;
-    }
-    .aspect-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-    .aspect-btn.active {
-      background: var(--accent);
-      color: #fff;
-    }
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    /* Mode Switcher Bar */
-    .mode-bar {
-      max-width: 1440px;
-      margin: 14px auto 0;
-      padding: 0 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .mode-tabs {
-      display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 4px;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-    .mode-tab {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      padding: 8px 14px;
-      border-radius: 9px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.15s ease;
-    }
-    .mode-tab.active {
-      background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(34, 211, 238, 0.16));
-      color: #fff;
-      box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.5);
-    }
-    /* Workspace Grid */
-    .workspace {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 16px 20px 36px;
-      display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.85fr);
-      gap: 20px;
-      align-items: start;
-    }
-    @media (max-width: 1080px) {
-      .workspace { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      margin-bottom: 16px;
-    }
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-    .card-title {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      margin: 0;
-    }
+    .hidden { display: none !important; }
+    button { font-family: inherit; }
+
+    /* ================= SHARED BUTTONS & PILLS ================= */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 8px 13px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-2);
-      color: var(--text);
-      font-size: 12.5px;
-      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--vids-border);
+      background: #fff;
+      color: var(--vids-text);
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
       text-decoration: none;
       transition: 0.15s ease;
     }
-    .btn:hover { border-color: var(--accent); background: var(--surface-3); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
-    .btn-accent {
-      background: linear-gradient(135deg, #6366f1, #3b82f6);
-      border: none;
+    .btn:hover { background: #f1f5f9; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-blue {
+      background: var(--g-blue);
+      border-color: var(--g-blue);
       color: #fff;
-      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3);
     }
-    .btn-accent:hover { filter: brightness(1.08); }
-    .btn-primary-lg {
-      width: 100%;
-      padding: 13px 18px;
-      font-size: 14.5px;
-      font-weight: 700;
-      border-radius: 12px;
+    .btn-blue:hover { background: var(--g-blue-hover); }
+    .btn-soft {
+      background: var(--g-blue-soft);
+      border-color: transparent;
+      color: var(--g-blue);
     }
-    .btn-danger {
-      border-color: rgba(239, 68, 68, 0.4);
-      color: #fca5a5;
+    .btn-soft:hover { background: #d2e3fc; }
+    .btn-sm { padding: 5px 11px; font-size: 12px; }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: inline-block;
     }
-    .btn-danger:hover {
-      background: rgba(239, 68, 68, 0.15);
-      border-color: var(--err);
-    }
-    label {
+    .status-dot.ok { background: #16a34a; }
+
+    /* ================= VIDS VIEW (SCREENSHOT 1) ================= */
+    .vids-shell {
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .vids-header {
+      background: #fff;
+      border-bottom: 1px solid var(--vids-border);
+      padding: 8px 16px;
+      display: flex;
       align-items: center;
-      font-size: 11.5px;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .vids-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .vids-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .title-input {
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 16px;
       font-weight: 600;
-      color: #cbd5f0;
-      margin-bottom: 5px;
-    }
-    label .val {
-      color: var(--accent-2);
-      font-family: var(--mono);
-      font-size: 11px;
-    }
-    input[type="text"], input[type="number"], input[type="password"], textarea, select {
-      width: 100%;
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 13px;
-      font-family: inherit;
+      color: var(--vids-text);
+      padding: 3px 8px;
+      border-radius: 6px;
+      width: 185px;
       outline: none;
     }
-    input:focus, textarea:focus, select:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.24);
+    .title-input:hover, .title-input:focus {
+      border-color: var(--vids-border);
+      background: #f8fafc;
     }
-    textarea { resize: vertical; line-height: 1.45; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); }
-    input[type="color"] {
-      width: 100%;
-      height: 36px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      padding: 2px;
+    .view-switcher {
+      display: inline-flex;
+      background: #eef2f7;
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+    }
+    .view-pill {
+      border: none;
+      background: transparent;
+      color: var(--vids-muted);
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
     }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    @media (max-width: 680px) {
-      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .view-pill.active {
+      background: #fff;
+      color: var(--g-blue);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }
-    .switch-chip {
+    .vids-toolbar {
+      background: #eef3fa;
+      margin: 8px 16px 0;
+      padding: 6px 14px;
+      border-radius: 999px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 9px 12px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 12.5px;
-    }
-    .switch-chip input[type="checkbox"] {
-      width: 17px;
-      height: 17px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
-    .hint code { font-family: var(--mono); color: #cbd5f0; }
-
-    /* Prompt Composer & Templates */
-    .template-row {
-      display: flex;
-      gap: 6px;
       flex-wrap: wrap;
-      margin-bottom: 10px;
     }
-    .tpl-chip {
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: #cbd5f0;
-      font-size: 11.5px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .tpl-chip:hover { border-color: var(--accent-2); color: #fff; }
-    .composer-actions {
+    .tb-group {
       display: flex;
-      gap: 8px;
       align-items: center;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-top: 10px;
     }
+    .tb-select {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--vids-text);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      outline: none;
+    }
+    .tb-select:hover { background: rgba(255,255,255,0.7); }
 
-    /* Scene Storyboard Cards */
-    .scene-list {
+    .vids-main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 370px;
+      gap: 14px;
+      padding: 12px 16px 16px;
+      min-height: 0;
+    }
+    @media (max-width: 980px) {
+      .vids-main { grid-template-columns: 1fr; }
+    }
+    .vids-left {
       display: flex;
       flex-direction: column;
       gap: 12px;
+      min-width: 0;
     }
-    .scene-card {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px;
-      transition: border-color 0.15s ease;
+    /* Central Stage Canvas */
+    .canvas-stage {
+      flex: 1;
+      min-height: 360px;
+      background: #f1f4f9;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      position: relative;
+      border: 1px solid var(--vids-border);
     }
-    .scene-card.active-preview {
-      border-color: var(--accent-2);
-      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35);
+    .canvas-frame {
+      position: relative;
+      width: 215px;
+      aspect-ratio: 9 / 16;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: aspect-ratio 0.2s ease, width 0.2s ease;
     }
-    .scene-head {
+    .canvas-frame.r169 { width: 100%; max-width: 490px; aspect-ratio: 16 / 9; }
+    .canvas-frame.r11 { width: 290px; aspect-ratio: 1 / 1; }
+    .canvas-frame img.ref-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .canvas-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+    .canvas-placeholder {
+      padding: 16px;
+      text-align: center;
+      color: var(--vids-muted);
+      font-size: 12.5px;
+      line-height: 1.45;
+      z-index: 2;
+      background: rgba(255,255,255,0.88);
+      border-radius: 10px;
+      margin: 12px;
+    }
+    .canvas-caption {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 18%;
+      text-align: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .canvas-status-pill {
+      margin-top: 10px;
+      font-size: 12px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--vids-border);
+      color: var(--vids-text);
+      display: none;
+    }
+    .canvas-status-pill.show { display: inline-flex; align-items: center; gap: 8px; }
+    .canvas-status-pill.ok { border-color: #86efac; background: #f0fdf4; color: var(--ok); }
+    .canvas-status-pill.err { border-color: #fca5a5; background: #fef2f2; color: var(--err); }
+    .canvas-status-pill.warn { border-color: #fde68a; background: #fffbeb; color: var(--warn); }
+
+    /* Bottom Vids Timeline */
+    .vids-timeline {
+      background: #fff;
+      border: 1px solid var(--vids-border);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+    .tl-controls {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       margin-bottom: 10px;
       flex-wrap: wrap;
     }
-    .scene-num {
-      display: inline-flex;
+    .play-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: var(--g-blue);
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .play-circle:hover { background: var(--g-blue-hover); }
+    .tl-scenes {
+      display: flex;
       align-items: center;
       gap: 8px;
-      font-weight: 700;
-      font-size: 13px;
+      overflow-x: auto;
+      padding-bottom: 4px;
     }
-    .scene-badge {
-      background: rgba(99, 102, 241, 0.22);
-      color: #c7d2fe;
-      border: 1px solid rgba(99, 102, 241, 0.4);
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-    }
-    .scene-controls {
-      display: flex;
-      gap: 4px;
-      align-items: center;
-    }
-    .icon-btn {
-      border: 1px solid var(--border);
-      background: var(--surface-3);
-      color: var(--muted);
-      border-radius: 7px;
-      padding: 4px 8px;
-      font-size: 11.5px;
-      cursor: pointer;
-    }
-    .icon-btn:hover { color: #fff; border-color: var(--accent); }
-    .icon-btn.del:hover { color: #fca5a5; border-color: var(--err); }
-
-    /* Proportional Timeline Bar */
-    .timeline-strip {
-      margin-top: 14px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-    }
-    .timeline-track {
-      display: flex;
-      gap: 4px;
-      height: 34px;
-      align-items: stretch;
-    }
-    .tl-block {
-      min-width: 44px;
-      background: linear-gradient(135deg, rgba(99, 102, 241, 0.32), rgba(34, 211, 238, 0.2));
-      border: 1px solid rgba(99, 102, 241, 0.5);
-      border-radius: 7px;
-      padding: 0 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      font-family: var(--mono);
-      color: #e0e7ff;
-      cursor: pointer;
-      overflow: hidden;
-      white-space: nowrap;
-    }
-    .tl-block.playing {
-      border-color: var(--accent-2);
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.36), rgba(99, 102, 241, 0.42));
-    }
-
-    /* Right Column Sticky Monitor */
-    .sticky-col {
-      position: sticky;
-      top: 72px;
-    }
-    @media (max-width: 1080px) {
-      .sticky-col { position: static; }
-    }
-    .stage-wrap {
-      display: flex;
-      justify-content: center;
-      padding: 6px 0 10px;
-    }
-    .stage-frame {
-      position: relative;
-      width: 240px;
-      aspect-ratio: 9 / 16;
-      border-radius: 18px;
-      border: 1px solid var(--border-strong);
-      overflow: hidden;
-      background: radial-gradient(circle at 30% 25%, #1f244d, #0d101b 70%);
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
-      transition: aspect-ratio 0.2s ease, width 0.2s ease;
-    }
-    .stage-frame.ratio-16-9 { width: 100%; max-width: 440px; aspect-ratio: 16 / 9; }
-    .stage-frame.ratio-1-1 { width: 280px; aspect-ratio: 1 / 1; }
-    .stage-visual-desc {
-      position: absolute;
-      inset: 38px 14px auto 14px;
-      background: rgba(8, 9, 14, 0.62);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+    .tl-scene-card {
+      min-width: 140px;
+      max-width: 210px;
+      border: 1.5px solid var(--vids-border);
       border-radius: 10px;
       padding: 8px 10px;
-      font-size: 11px;
-      color: #cbd5f0;
-      line-height: 1.35;
-      max-height: 44%;
-      overflow: hidden;
+      background: #f8fafc;
+      cursor: pointer;
+      flex-shrink: 0;
     }
-    .stage-hud {
-      position: absolute;
-      top: 8px;
-      left: 10px;
-      right: 10px;
+    .tl-scene-card.active {
+      border-color: var(--g-blue);
+      background: #eff6ff;
+    }
+    .tl-scene-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 10px;
-      font-family: var(--mono);
-      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--g-blue);
+      margin-bottom: 3px;
     }
-    .stage-badge {
-      background: rgba(0, 0, 0, 0.55);
+    .tl-scene-txt {
+      font-size: 11.5px;
+      color: var(--vids-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tl-add-btn {
+      width: 38px;
+      height: 44px;
+      border-radius: 10px;
+      border: none;
+      background: #d2e3fc;
+      color: var(--g-blue);
+      font-size: 20px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .tl-add-btn:hover { background: #bdd6fb; }
+
+    /* Right AI Video Clip Panel (Screenshot 1) */
+    .vids-ai-panel {
+      background: #fff;
+      border: 1px solid var(--vids-border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .ai-panel-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--vids-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .ai-panel-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .ai-mode-row {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .ai-mode-btn {
+      border: 1px solid transparent;
+      background: #f1f5f9;
+      color: var(--vids-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .ai-mode-btn.active {
+      background: var(--g-blue-soft);
+      color: var(--g-blue);
+      border-color: rgba(26,115,232,0.25);
+    }
+    .prompt-box {
+      width: 100%;
+      border: 1px solid var(--vids-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-family: inherit;
+      color: var(--vids-text);
+      resize: vertical;
+      min-height: 92px;
+      outline: none;
+      line-height: 1.45;
+    }
+    .prompt-box:focus {
+      border-color: var(--g-blue);
+      box-shadow: 0 0 0 2px rgba(26,115,232,0.14);
+    }
+    .ingredients-box {
+      border: 1.5px dashed #93c5fd;
+      background: #f8fbff;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .ingredients-box:hover {
+      border-color: var(--g-blue);
+      background: #eff6ff;
+    }
+    .ing-preview {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+    }
+    .ing-preview img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--vids-border);
+    }
+    .repo-chips {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .repo-chip {
+      font-size: 11px;
       padding: 3px 8px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--vids-border);
+      background: #fff;
+      color: var(--vids-muted);
+      cursor: pointer;
     }
-    .stage-caption {
-      position: absolute;
-      left: 12px;
-      right: 12px;
+    .repo-chip.selected {
+      border-color: var(--g-blue);
+      background: var(--g-blue-soft);
+      color: var(--g-blue);
+      font-weight: 600;
+    }
+    .ai-bottom-bar {
+      padding: 10px 14px;
+      border-top: 1px solid var(--vids-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #fafcff;
+    }
+    .settings-pill {
+      border: 1px solid var(--vids-border);
+      background: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--vids-text);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 265px;
+    }
+    .settings-pill:hover { background: #f1f5f9; }
+    .send-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: var(--g-blue);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .send-circle:hover { background: var(--g-blue-hover); }
+    .send-circle:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ================= FLOW VIEW (SCREENSHOT 2) ================= */
+    .flow-shell {
+      min-height: 100vh;
+      background: linear-gradient(155deg, #4b8fb8 0%, #74b1d5 52%, #9bcde8 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 22px 24px;
+      color: #fff;
+    }
+    .flow-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .flow-title {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .flow-center {
+      max-width: 720px;
+      width: 100%;
+      margin: auto;
       text-align: center;
-      font-weight: 800;
-      line-height: 1.25;
-      pointer-events: none;
     }
-    .stage-caption span.cap-box {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 8px;
+    .flow-center h2 {
+      font-size: 36px;
+      font-weight: 500;
+      margin: 0 0 22px;
+      letter-spacing: -0.02em;
     }
-    .stage-progress {
+    .flow-card {
+      background: #f5f7fa;
+      color: var(--vids-text);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+      text-align: left;
+      position: relative;
+    }
+    .flow-ref-tile {
+      width: 96px;
+      height: 86px;
+      border-radius: 14px;
+      border: 1.5px dashed #cbd5e1;
+      background: #e9eef5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 11px;
+      color: var(--vids-muted);
+      cursor: pointer;
+      padding: 6px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 10px;
+    }
+    .flow-ref-tile:hover { border-color: var(--g-blue); background: #e2eaf6; }
+    .flow-ref-tile img {
       position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.12);
-    }
-    .stage-progress > div {
+      inset: 0;
+      width: 100%;
       height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      transition: width 0.12s linear;
+      object-fit: cover;
     }
+    .flow-prompt-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      font-family: inherit;
+      color: #111827;
+      resize: none;
+      min-height: 64px;
+      outline: none;
+      line-height: 1.45;
+    }
+    .flow-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .flow-send {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: #111827;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .flow-send:hover { background: #000; }
+    .flow-send:disabled { opacity: 0.5; cursor: not-allowed; }
+    .flow-bottom-pills {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .glass-pill {
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.22);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .glass-pill:hover { background: rgba(255,255,255,0.32); }
 
-    /* Status & Stepper */
-    .status-box {
-      display: none;
-      margin-top: 12px;
-      padding: 11px 13px;
+    /* ================= POPOVERS & MODALS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 620px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fff;
+      color: var(--vids-text);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 16px; }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--vids-muted);
+      margin-bottom: 5px;
+    }
+    .field input[type="text"],
+    .field input[type="password"],
+    .field input[type="number"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      border: 1px solid var(--vids-border);
       border-radius: 10px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      font-size: 12.5px;
-      line-height: 1.5;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      background: #f8fafc;
     }
-    .status-box.show { display: block; }
-    .status-box.ok { border-color: rgba(16, 185, 129, 0.5); }
-    .status-box.err { border-color: rgba(239, 68, 68, 0.5); }
-    .status-box.warn { border-color: rgba(245, 158, 11, 0.5); }
-    .status-box a { color: var(--accent-2); }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--g-blue);
+      background: #fff;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
 
-    /* Gallery */
     .gallery-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
       gap: 12px;
     }
     .reel-card {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+      border: 1px solid var(--vids-border);
       border-radius: 12px;
       overflow: hidden;
+      background: #f8fafc;
       display: flex;
       flex-direction: column;
     }
-    .reel-card video {
-      width: 100%;
-      max-height: 290px;
-      background: #000;
-      display: block;
-    }
-    .reel-meta {
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex: 1;
-    }
-    .reel-title { font-size: 12.5px; font-weight: 700; line-height: 1.3; }
-    .reel-sub { font-size: 11px; color: var(--muted); }
-
-    /* Modal for Cloud Settings & Assets */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 80;
-      background: rgba(4, 5, 10, 0.72);
-      backdrop-filter: blur(8px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-    .modal {
-      width: 100%;
-      max-width: 580px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      padding: 20px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
-    .hidden { display: none !important; }
+    .reel-card video { width: 100%; max-height: 250px; background: #000; }
+    .reel-meta { padding: 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-icon">F</div>
-      <div class="brand-meta">
-        <h1>
-          FlowStudio Cloud
-          <span class="pill ok">Word-for-Word Locked</span>
-        </h1>
-        <p>Exact Scene AI Cinema &amp; Google Vids-style Storyboard on GitHub Cloud</p>
+  <!-- Hidden shared file picker for 1-click UGC Photo / Reference upload -->
+  <input id="sharedPhotoInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" class="hidden" />
+
+  <!-- ===================== VIEW 1: GOOGLE VIDS STUDIO ===================== -->
+  <div id="vidsShell" class="vids-shell">
+    <header class="vids-header">
+      <div class="vids-brand">
+        <div class="vids-logo">V</div>
+        <input id="projectTitle" class="title-input" value="Untitled video" aria-label="Video title" />
+        <div class="view-switcher">
+          <button type="button" class="view-pill active" data-view="vids">Vids Studio</button>
+          <button type="button" class="view-pill" data-view="flow">Flow Home</button>
+        </div>
+      </div>
+
+      <div class="tb-group">
+        <button type="button" class="btn btn-sm" id="openProjectsBtnVids">▦ Projects / Gallery</button>
+        <button type="button" class="btn btn-sm" id="openSetupBtnVids">
+          <span class="status-dot" id="tokenDotVids"></span>
+          <span>Cloud Setup</span>
+        </button>
+        <button type="button" class="btn btn-soft btn-sm" id="vidsPlayBtnTop">▶ Play</button>
+        <a class="btn btn-sm" id="actionsLink" target="_blank" rel="noopener">Actions</a>
+      </div>
+    </header>
+
+    <div class="vids-toolbar">
+      <div class="tb-group">
+        <select id="aspectSelect" class="tb-select" title="Aspect Ratio">
+          <option value="9:16">📱 9:16 Reels / Shorts</option>
+          <option value="16:9">🖥️ 16:9 YouTube</option>
+          <option value="1:1">⬜ 1:1 Square</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="tbAddSceneBtn">+ Scene</button>
+        <label class="btn btn-sm" style="gap:5px;">
+          <input type="checkbox" id="tbVoiceToggle" style="accent-color:var(--g-blue);" />
+          <span>🎙️ Script Voiceover</span>
+        </label>
+        <label class="btn btn-sm" style="gap:5px;">
+          <input type="checkbox" id="tbCcToggle" style="accent-color:var(--g-blue);" />
+          <span>CC Captions</span>
+        </label>
+      </div>
+      <div class="tb-group">
+        <span style="font-size:12px;color:var(--vids-muted);" id="tbTimingSummary">1 scene • 5.0s</span>
       </div>
     </div>
 
-    <div class="topbar-center">
-      <div class="aspect-switch" id="aspectSwitch">
-        <button type="button" class="aspect-btn active" data-aspect="9:16">9:16 Reels</button>
-        <button type="button" class="aspect-btn" data-aspect="16:9">16:9 Cinema</button>
-        <button type="button" class="aspect-btn" data-aspect="1:1">1:1 Square</button>
+    <div class="vids-main">
+      <!-- Left: Canvas + Timeline -->
+      <div class="vids-left">
+        <div class="canvas-stage">
+          <div class="canvas-frame" id="canvasFrame">
+            <img id="canvasRefImg" class="ref-bg hidden" alt="Reference photo" />
+            <video id="canvasVideo" controls class="hidden"></video>
+            <div class="canvas-placeholder" id="canvasPlaceholder">
+              <strong>Ready to generate</strong><br />
+              Type your prompt &amp; optionally drop a UGC photo on the right, then click <strong>↑</strong>.
+            </div>
+            <div class="canvas-caption hidden" id="canvasCaption"></div>
+          </div>
+          <div id="vidsStatusPill" class="canvas-status-pill"></div>
+        </div>
+
+        <div class="vids-timeline">
+          <div class="tl-controls">
+            <div class="tb-group">
+              <button type="button" class="play-circle" id="tlPlayBtn" title="Preview timing">▶</button>
+              <span style="font-family:var(--mono);font-size:12px;color:var(--vids-muted);" id="tlTimeLabel">00:00.0 / 00:05.0</span>
+            </div>
+            <span style="font-size:12px;color:var(--vids-muted);">Click a scene to edit • Press <strong>+</strong> to add another scene</span>
+          </div>
+          <div class="tl-scenes" id="tlScenes"></div>
+        </div>
       </div>
-      <span class="pill cyan" id="projectStats">1 Scene • ~4.0s</span>
-    </div>
 
-    <div class="topbar-right">
-      <button type="button" class="btn btn-sm" id="openSettingsBtn">Cloud Setup &amp; Assets</button>
-      <a class="btn btn-sm" id="actionsLink" target="_blank" rel="noopener">Actions</a>
-      <a class="btn btn-sm" id="repoLink" target="_blank" rel="noopener">GitHub</a>
-    </div>
-  </header>
+      <!-- Right: AI video clip Panel (Google Vids style) -->
+      <aside class="vids-ai-panel">
+        <div class="ai-panel-head">
+          <span>✨ AI video clip</span>
+          <button type="button" class="btn btn-sm" id="clearSceneBtn">Reset</button>
+        </div>
 
-  <div class="mode-bar">
-    <div class="mode-tabs" id="modeTabs">
-      <button type="button" class="mode-tab active" data-workflow="flow_ai">Flow Cinema (Prompt → AI Video)</button>
-      <button type="button" class="mode-tab" data-workflow="vids_storyboard">Vids Studio (Script + Exact Stock / AI)</button>
-      <button type="button" class="mode-tab" data-workflow="ugc_studio">UGC / Reference Animator</button>
-    </div>
-    <div class="hint" id="modeHint">
-      Generates prompt-exact keyframes via <strong>FLUX.1-schnell</strong> and animates them with <strong>Wan 2.2 I2V</strong> — zero random clips.
+        <div class="ai-panel-body">
+          <div class="ai-mode-row" id="aiModeTabs">
+            <button type="button" class="ai-mode-btn active" data-aimode="create">✨ Create</button>
+            <button type="button" class="ai-mode-btn" data-aimode="edit">✏️ Edit</button>
+            <button type="button" class="ai-mode-btn" data-aimode="animate">🎞️ Animate</button>
+            <button type="button" class="ai-mode-btn" data-aimode="extend">➕ Extend</button>
+          </div>
+
+          <textarea id="vidsPrompt" class="prompt-box" placeholder="Describe your video. You can add ingredients such as brand images, characters and more."></textarea>
+
+          <div id="scriptWrap" class="hidden">
+            <label style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:var(--ok);margin-bottom:4px;">
+              <span>🔒 Exact Word-for-Word Script</span>
+              <span id="scriptTimingHint">~0.0s</span>
+            </label>
+            <textarea id="vidsScript" class="prompt-box" style="min-height:66px;font-size:12.5px;" placeholder="Exact words the AI voice will speak (word-for-word without changes)..."></textarea>
+          </div>
+
+          <div class="ingredients-box" id="ingredientsDrop">
+            <div id="ingEmpty">
+              <div style="font-weight:600;font-size:13px;color:var(--g-blue);">🖼️ Ingredients / Add UGC Photo</div>
+              <div style="font-size:11.5px;color:var(--vids-muted);margin-top:3px;">Click to pick a photo from your device (auto-uploads on generate!)</div>
+            </div>
+            <div id="ingFilled" class="ing-preview hidden">
+              <img id="ingThumb" alt="UGC preview" />
+              <div style="flex:1;min-width:0;">
+                <div id="ingName" style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                <div style="font-size:11px;color:var(--ok);" id="ingSub">Ready to animate with Wan 2.2</div>
+              </div>
+              <button type="button" class="btn btn-sm" id="removeIngBtn">✕</button>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:11px;color:var(--vids-muted);display:flex;justify-content:space-between;">
+              <span>Or pick uploaded repo asset:</span>
+              <button type="button" id="refreshAssetsLink" style="border:none;background:none;color:var(--g-blue);font-size:11px;cursor:pointer;padding:0;">Refresh</button>
+            </div>
+            <div class="repo-chips" id="repoAssetChips"></div>
+          </div>
+        </div>
+
+        <div class="ai-bottom-bar">
+          <button type="button" class="settings-pill" id="openClipSettingsBtn">Wan 2.2 • 9:16 • x1 • 5s ▾</button>
+          <button type="button" class="send-circle" id="vidsGenerateBtn" title="Generate video on cloud">↑</button>
+        </div>
+      </aside>
     </div>
   </div>
 
-  <main class="workspace">
-    <!-- Left Column: Director, Storyboard & Timing -->
-    <section>
-      <!-- 1. Prompt & Word-for-Word Script Composer -->
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">1. Prompt &amp; Script Director</h2>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <label style="margin:0;gap:6px;cursor:pointer;" class="pill">
-              <input type="checkbox" id="scriptLocked" checked style="width:14px;height:14px;accent-color:var(--ok);" />
-              <span>🔒 Strict Word-for-Word Script</span>
-            </label>
-            <label style="margin:0;gap:6px;cursor:pointer;" class="pill">
-              <input type="checkbox" id="voiceoverEnabled" checked style="width:14px;height:14px;accent-color:var(--accent);" />
-              <span>🎙️ Voiceover</span>
-            </label>
-          </div>
+  <!-- ===================== VIEW 2: GOOGLE FLOW HOME (SCREENSHOT 2) ===================== -->
+  <div id="flowShell" class="flow-shell hidden">
+    <header class="flow-top">
+      <div class="flow-title">Google Flow <span style="font-size:12px;opacity:0.85;font-weight:400;">Cloud Studio</span></div>
+      <div class="tb-group">
+        <div class="view-switcher" style="background:rgba(255,255,255,0.24);">
+          <button type="button" class="view-pill" data-view="vids" style="color:#fff;">Vids Studio</button>
+          <button type="button" class="view-pill active" data-view="flow">Flow Home</button>
         </div>
-
-        <div class="template-row">
-          <span class="hint" style="align-self:center;margin-right:4px;">Presets:</span>
-          <button type="button" class="tpl-chip" data-tpl="scifi">🚀 Mars Discovery (Flow)</button>
-          <button type="button" class="tpl-chip" data-tpl="product">⌚ Product Launch Ad</button>
-          <button type="button" class="tpl-chip" data-tpl="hindi">🇮🇳 Hindi Space Fact</button>
-          <button type="button" class="tpl-chip" data-tpl="silent">🎬 Silent AI Cinema</button>
-        </div>
-
-        <div style="margin-bottom:10px;">
-          <label for="masterPrompt">
-            <span id="masterPromptLabel">Master Script or Exact Visual Prompt (use --- to separate scenes)</span>
-            <span class="val" id="masterWordCount">0 words</span>
-          </label>
-          <textarea id="masterPrompt" rows="4" placeholder="Paste your exact word-for-word script (one scene per line or separated by ---), OR write a detailed prompt and click Build Scenes below!"></textarea>
-        </div>
-
-        <div style="margin-bottom:10px;">
-          <label for="styleAnchor">
-            <span>Character &amp; Style Lock (Flow Ingredients — kept identical across all scenes)</span>
-            <span class="val">Consistency Lock</span>
-          </label>
-          <input id="styleAnchor" type="text" placeholder="e.g. Photorealistic 35mm cinema film, lone astronaut in white and orange spacesuit, moody twilight lighting" />
-        </div>
-
-        <div class="grid-3">
-          <div>
-            <label for="defaultVisualSource">Default Visual Engine</label>
-            <select id="defaultVisualSource">
-              <option value="ai_keyframe_i2v">AI Keyframe + Wan 2.2 I2V (Highest Accuracy)</option>
-              <option value="ai_keyframe_motion">AI Keyframe + Smooth Camera Motion (Ultra Fast)</option>
-              <option value="ai_direct_t2v">Direct AI Text-to-Video (Wan 2.1 / LTX)</option>
-              <option value="stock_exact">Exact Stock Footage (Pixabay / Pexels)</option>
-              <option value="ugc_asset">My Uploaded Photo/Clip (assets/ugc/)</option>
-            </select>
-          </div>
-          <div>
-            <label for="targetSceneCount">Auto-Storyboard Scenes <span class="val" id="targetSceneCountVal">4</span></label>
-            <input id="targetSceneCount" type="range" min="1" max="8" step="1" value="4" />
-          </div>
-          <div>
-            <label for="defaultDuration">Default Scene Duration <span class="val" id="defaultDurationVal">4.0s</span></label>
-            <input id="defaultDuration" type="range" min="2" max="10" step="0.5" value="4" />
-          </div>
-        </div>
-
-        <div class="composer-actions">
-          <button type="button" class="btn btn-accent" id="buildScenesBtn">✨ Build / Sync Storyboard Scenes</button>
-          <button type="button" class="btn" id="addSceneBtn">+ Add Blank Scene</button>
-          <span class="hint" id="directorStatus"></span>
-        </div>
+        <button type="button" class="glass-pill" id="openSetupBtnFlow">⚙️ Cloud Setup</button>
       </div>
+    </header>
 
-      <!-- 2. Scene-by-Scene Storyboard & Strict Timing -->
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">2. Scene Storyboard &amp; Strict Timing</h2>
-          <span class="hint">Every scene locks its exact narration, exact camera visual prompt, and exact seconds.</span>
+    <main class="flow-center">
+      <h2>Let's make a video</h2>
+      <div class="flow-card">
+        <div class="flow-ref-tile" id="flowRefTile">
+          <img id="flowRefThumb" class="hidden" alt="Reference" />
+          <span id="flowRefLabel"><strong>Add a reference</strong><br />optional</span>
         </div>
 
-        <div id="sceneList" class="scene-list"></div>
+        <textarea id="flowPrompt" class="flow-prompt-input" placeholder="Describe the exact video &amp; action you want..."></textarea>
 
-        <div class="timeline-strip">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span class="hint" style="font-weight:600;color:#cbd5f0;">Timeline Track (click a scene to preview)</span>
-            <span class="val" id="timelineTotalLabel" style="font-family:var(--mono);font-size:11px;color:var(--accent-2);">0.0s total</span>
-          </div>
-          <div class="timeline-track" id="timelineTrack"></div>
-        </div>
-      </div>
-
-      <!-- 3. Voiceover, Strict Timing & Captions -->
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">3. Voiceover, Strict Timing &amp; Captions</h2>
-        </div>
-
-        <div class="grid-4" style="margin-bottom:10px;">
-          <div>
-            <label for="videoLanguage">Language</label>
-            <select id="videoLanguage">
-              <option value="en">English (en)</option>
-              <option value="hi">Hindi (hi)</option>
-            </select>
-          </div>
-          <div>
-            <label for="voiceName">Edge TTS Voice</label>
-            <select id="voiceName">
-              <option value="">Auto-match language</option>
-              <option value="en-AU-NatashaNeural-Female">Natasha (EN-AU Female)</option>
-              <option value="en-US-AvaMultilingualNeural-Female">Ava (EN-US Female)</option>
-              <option value="en-US-AndrewMultilingualNeural-Male">Andrew (EN-US Male)</option>
-              <option value="hi-IN-MadhurNeural">Madhur (HI-IN Male)</option>
-              <option value="hi-IN-SwaraNeural">Swara (HI-IN Female)</option>
-            </select>
-          </div>
-          <div>
-            <label for="voiceRate">Voice Speed <span class="val" id="voiceRateVal">1.05x</span></label>
-            <input id="voiceRate" type="range" min="0.75" max="1.45" step="0.05" value="1.05" />
-          </div>
-          <div>
-            <label for="pauseAfterSec">Scene Pause <span class="val" id="pauseAfterSecVal">0.15s</span></label>
-            <input id="pauseAfterSec" type="range" min="0" max="1" step="0.05" value="0.15" />
-          </div>
-        </div>
-
-        <div class="grid-3" style="margin-bottom:12px;">
-          <div>
-            <label for="strictTimingFit">Strict Duration Behavior</label>
-            <select id="strictTimingFit">
-              <option value="auto_speed">Auto-fit speech speed to exact seconds</option>
-              <option value="expand_if_longer">Expand scene if voiceover is longer</option>
-            </select>
-          </div>
-          <div>
-            <label for="videoTransition">Scene Transition</label>
-            <select id="videoTransition">
-              <option value="fade">Crossfade</option>
-              <option value="dissolve">Dissolve</option>
-              <option value="slide-in">Slide</option>
-              <option value="zoom-in">Smooth Up</option>
-              <option value="none">Hard Cut (0ms)</option>
-            </select>
-          </div>
-          <div>
-            <label for="bgmVolume">BGM Volume <span class="val" id="bgmVolumeVal">0.14</span></label>
-            <input id="bgmVolume" type="range" min="0" max="0.4" step="0.02" value="0.14" />
-          </div>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:12px;">
-          <div class="switch-chip">
-            <span>Enable Synced Captions (CC)</span>
-            <input type="checkbox" id="subtitleEnabled" checked />
-          </div>
-          <div class="switch-chip">
-            <span>Background Music</span>
-            <input type="checkbox" id="bgmEnabled" checked />
-          </div>
-        </div>
-
-        <div id="captionControls">
-          <div class="grid-4" style="margin-bottom:10px;">
-            <div>
-              <label for="subtitleStyle">Caption Style</label>
-              <select id="subtitleStyle">
-                <option value="karaoke_highlight">Karaoke Word Highlight</option>
-                <option value="flow_cinematic">Flow Cinematic</option>
-                <option value="viral_pop">Viral Pop (Word Bounce)</option>
-                <option value="pill_box">Pill Box</option>
-                <option value="clean_sentence">Clean Sentence</option>
-              </select>
-            </div>
-            <div>
-              <label for="subtitlePosition">Position</label>
-              <select id="subtitlePosition">
-                <option value="two_thirds_bottom">Two-thirds Bottom</option>
-                <option value="center">Center</option>
-                <option value="bottom">Bottom</option>
-                <option value="top">Top</option>
-              </select>
-            </div>
-            <div>
-              <label for="textColor">Text Color</label>
-              <input id="textColor" type="color" value="#FFFFFF" />
-            </div>
-            <div>
-              <label for="accentColor">Active Word Color</label>
-              <input id="accentColor" type="color" value="#22D3EE" />
-            </div>
-          </div>
-
-          <div class="grid-3">
-            <div>
-              <label for="fontSize">Font Size <span class="val" id="fontSizeVal">68px</span></label>
-              <input id="fontSize" type="range" min="36" max="110" step="2" value="68" />
-            </div>
-            <div>
-              <label for="strokeWidth">Outline <span class="val" id="strokeWidthVal">2.5</span></label>
-              <input id="strokeWidth" type="range" min="0" max="6" step="0.5" value="2.5" />
-            </div>
-            <div class="switch-chip" style="margin-top:16px;">
-              <span>Pill Backdrop</span>
-              <input type="checkbox" id="bgPill" />
-            </div>
+        <div class="flow-card-foot">
+          <button type="button" class="settings-pill" id="flowSettingsBtn">Wan 2.2 • 9:16 • x1 • 5s ▾</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="flowMiniStatus" style="font-size:12px;color:var(--vids-muted);"></span>
+            <button type="button" class="flow-send" id="flowGenerateBtn" title="Generate">→</button>
           </div>
         </div>
       </div>
-    </section>
+      <div id="flowStatusBanner" class="canvas-status-pill" style="margin-top:14px;"></div>
+    </main>
 
-    <!-- Right Column: Interactive Player & Cloud Render -->
-    <aside class="sticky-col">
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Live Storyboard Preview</h2>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-sm btn-accent" id="playPreviewBtn">▶ Play Preview</button>
-            <button type="button" class="btn btn-sm" id="stopPreviewBtn">■ Stop</button>
-          </div>
+    <footer class="flow-bottom-pills">
+      <button type="button" class="glass-pill" data-quick="girl">✨ UGC Product Smile</button>
+      <button type="button" class="glass-pill" data-quick="mars">🚀 Mars Astronaut</button>
+      <button type="button" class="glass-pill" data-quick="hindi">🇮🇳 Hindi Reel</button>
+      <button type="button" class="glass-pill" id="openProjectsBtnFlow">▦ Projects (Gallery)</button>
+    </footer>
+  </div>
+
+  <!-- ===================== CLIP & TIMING SETTINGS MODAL ===================== -->
+  <div id="clipSettingsModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:480px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">Video, Voice &amp; Timing Options</h3>
+        <button type="button" class="btn btn-sm" id="closeClipSettingsBtn">Done</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>AI Engine</label>
+          <select id="optEngine">
+            <option value="ai_keyframe_i2v">FLUX + Wan 2.2 AI Video (Best)</option>
+            <option value="ai_direct_t2v">Direct AI Text-to-Video (Wan 2.1)</option>
+            <option value="ai_keyframe_motion">AI Keyframe + Camera Motion</option>
+            <option value="stock_exact">Exact Stock Clips (Pixabay/Pexels)</option>
+          </select>
         </div>
-
-        <div class="stage-wrap">
-          <div class="stage-frame" id="stageFrame">
-            <div class="stage-hud">
-              <span class="stage-badge" id="stageSceneBadge">Scene 1 / 1</span>
-              <span class="stage-badge" id="stageTimeBadge">00:00.0</span>
-            </div>
-            <div class="stage-visual-desc" id="stageVisualDesc">
-              Visual prompt will appear here during preview...
-            </div>
-            <div class="stage-caption" id="stageCaption">
-              <span class="cap-box" id="stageCaptionText">Exact word-for-word preview</span>
-            </div>
-            <div class="stage-progress"><div id="stageProgressBar"></div></div>
-          </div>
-        </div>
-
-        <div class="hint" style="text-align:center;">
-          Preview verifies your exact word-for-word script, caption styling &amp; per-scene timing before cloud export.
+        <div class="field">
+          <label>Aspect Ratio</label>
+          <select id="optAspect">
+            <option value="9:16">9:16 (Reels / Shorts)</option>
+            <option value="16:9">16:9 (YouTube Landscape)</option>
+            <option value="1:1">1:1 (Square)</option>
+          </select>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Cloud Export (GitHub Actions)</h2>
-          <span class="pill" id="tokenBadge">Token: Not Set</span>
+      <div class="grid-3">
+        <div class="field">
+          <label>Clips / Extend</label>
+          <select id="optClips">
+            <option value="1">x1 clip</option>
+            <option value="2">x2 linked</option>
+            <option value="3">x3 linked</option>
+            <option value="4">x4 linked</option>
+          </select>
         </div>
-
-        <button type="button" class="btn btn-accent btn-primary-lg" id="generateBtn">
-          Generate Exact Video on Cloud
-        </button>
-
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" id="copyJsonBtn">Copy Storyboard JSON</button>
-          <a class="btn btn-sm" id="openWorkflowBtn" target="_blank" rel="noopener">Open Workflow</a>
-          <button type="button" class="btn btn-sm" id="quickTokenBtn">Set Token</button>
+        <div class="field">
+          <label>Seconds / Clip</label>
+          <select id="optDuration">
+            <option value="3">3s</option>
+            <option value="4">4s</option>
+            <option value="5" selected>5s</option>
+            <option value="8">8s (Strict)</option>
+          </select>
         </div>
-
-        <div id="statusBox" class="status-box"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Cloud Renders Gallery</h2>
-          <button type="button" class="btn btn-sm" id="refreshGalleryBtn">Refresh</button>
-        </div>
-        <div id="gallery" class="gallery-grid">
-          <div class="hint">Loading published videos from GitHub Releases...</div>
-        </div>
-      </div>
-    </aside>
-  </main>
-
-  <!-- Cloud Setup & UGC Assets Modal -->
-  <div id="settingsModal" class="modal-backdrop hidden">
-    <div class="modal">
-      <div class="card-head">
-        <h2 class="card-title" style="font-size:14px;color:var(--text);">Cloud Setup &amp; Reference Assets</h2>
-        <button type="button" class="btn btn-sm" id="closeSettingsBtn">Close</button>
-      </div>
-
-      <div style="margin-bottom:14px;">
-        <label for="ghToken">
-          <span>GitHub Fine-Grained Token (saved only in browser localStorage)</span>
-          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Create token</a>
-        </label>
-        <input id="ghToken" type="password" placeholder="github_pat_... (needs Actions: Read & write + Contents: Read & write for uploads)" />
-        <div class="hint" style="margin-top:5px;">
-          Your repository secrets (<code>GEMINI_API_KEY</code>, <code>HF_TOKEN</code>, <code>PIXABAY_API_KEY</code>) stay encrypted inside GitHub Actions.
+        <div class="field">
+          <label>Camera Motion</label>
+          <select id="optCamera">
+            <option value="zoom_in">Dolly In</option>
+            <option value="tracking">Tracking Shot</option>
+            <option value="pan_right">Pan Right</option>
+            <option value="pan_left">Pan Left</option>
+            <option value="zoom_out">Dolly Out</option>
+            <option value="aerial">Aerial Drone</option>
+            <option value="static">Static Tripod</option>
+          </select>
         </div>
       </div>
 
-      <div style="margin-bottom:16px;">
-        <label for="browserGeminiKey">
-          <span>Optional Browser Gemini Key (for instant in-browser AI scene splitting)</span>
-          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Get free key</a>
-        </label>
-        <input id="browserGeminiKey" type="password" placeholder="AIza... (optional; cloud runner uses GitHub secret automatically)" />
+      <div class="field">
+        <label>Style / Character Consistency Lock (optional)</label>
+        <input id="optStyleAnchor" type="text" placeholder="e.g. Photorealistic 35mm cinema, natural warm daylight" />
       </div>
 
-      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+      <hr style="border:none;border-top:1px solid var(--vids-border);margin:12px 0;" />
 
-      <div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Word-for-Word Voiceover</label>
+          <select id="optVoiceEnabled">
+            <option value="false">Off (Silent AI Video)</option>
+            <option value="true">On (Speak Exact Script)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Language &amp; Voice</label>
+          <select id="optLanguage">
+            <option value="en">English (Natasha)</option>
+            <option value="hi">Hindi (Madhur)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label>Captions (CC)</label>
+          <select id="optCaptions">
+            <option value="false">Off</option>
+            <option value="karaoke_highlight">Karaoke Highlight</option>
+            <option value="viral_pop">Viral Pop</option>
+            <option value="pill_box">Pill Box</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Voice Speed</label>
+          <select id="optVoiceRate">
+            <option value="0.95">0.95x</option>
+            <option value="1.0">1.00x</option>
+            <option value="1.05" selected>1.05x</option>
+            <option value="1.15">1.15x</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Background Music</label>
+          <select id="optBgm">
+            <option value="false">Off</option>
+            <option value="true">Soft Ambient</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== CLOUD SETUP MODAL ===================== -->
+  <div id="setupModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:500px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">Cloud Setup (One-Time)</h3>
+        <button type="button" class="btn btn-sm" id="closeSetupBtn">Close</button>
+      </div>
+      <div class="field">
         <label>
-          <span>Upload Photos / Clips to <code>assets/ugc/</code></span>
-          <a id="ugcUploadLink" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Open GitHub folder</a>
+          <span>GitHub Fine-Grained Token (Actions + Contents Read &amp; Write)</span>
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--g-blue);">Create token</a>
         </label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <input id="ugcFileInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple style="flex:1;min-width:200px;background:var(--surface-2);border:1px dashed var(--accent);border-radius:10px;padding:7px;color:var(--text);font-size:12px;" />
-          <button type="button" class="btn btn-sm btn-accent" id="uploadUgcBtn">Upload to Repo</button>
+        <input id="ghTokenInput" type="password" placeholder="github_pat_..." />
+        <div style="font-size:11.5px;color:var(--vids-muted);margin-top:5px;">
+          Saved only in your browser. Lets 1-click upload your UGC photo and generate cloud videos.
         </div>
-        <div id="ugcUploadStatus" class="hint" style="margin-bottom:8px;"></div>
-        <div id="ugcAssetList" class="hint">Loading assets...</div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <a class="btn btn-sm" id="repoSecretsLink" target="_blank" rel="noopener">Repo Secrets</a>
+        <button type="button" class="btn btn-blue btn-sm" id="saveSetupBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== PROJECTS / GALLERY MODAL ===================== -->
+  <div id="projectsModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:780px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">Your Cloud Generated Videos</h3>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-sm" id="refreshGalleryBtn">Refresh</button>
+          <button type="button" class="btn btn-sm" id="closeProjectsBtn">Close</button>
+        </div>
+      </div>
+      <div id="galleryGrid" class="gallery-grid">
+        <div style="font-size:13px;color:var(--vids-muted);">Loading videos...</div>
       </div>
     </div>
   </div>
@@ -966,867 +1045,580 @@
     const REPO_URL = `https://github.com/${owner}/${repo}`;
     const WORKFLOW_URL = `${REPO_URL}/actions/workflows/${WORKFLOW_FILE}`;
 
-    document.getElementById("repoLink").href = REPO_URL;
     document.getElementById("actionsLink").href = `${REPO_URL}/actions`;
-    document.getElementById("openWorkflowBtn").href = WORKFLOW_URL;
-    document.getElementById("ugcUploadLink").href = `${REPO_URL}/upload/main/assets/ugc`;
+    document.getElementById("repoSecretsLink").href = `${REPO_URL}/settings/secrets/actions`;
 
-    const els = {
-      aspectSwitch: document.getElementById("aspectSwitch"),
-      modeTabs: document.getElementById("modeTabs"),
-      modeHint: document.getElementById("modeHint"),
-      projectStats: document.getElementById("projectStats"),
-      scriptLocked: document.getElementById("scriptLocked"),
-      voiceoverEnabled: document.getElementById("voiceoverEnabled"),
-      masterPrompt: document.getElementById("masterPrompt"),
-      styleAnchor: document.getElementById("styleAnchor"),
-      masterWordCount: document.getElementById("masterWordCount"),
-      defaultVisualSource: document.getElementById("defaultVisualSource"),
-      targetSceneCount: document.getElementById("targetSceneCount"),
-      targetSceneCountVal: document.getElementById("targetSceneCountVal"),
-      defaultDuration: document.getElementById("defaultDuration"),
-      defaultDurationVal: document.getElementById("defaultDurationVal"),
-      buildScenesBtn: document.getElementById("buildScenesBtn"),
-      addSceneBtn: document.getElementById("addSceneBtn"),
-      directorStatus: document.getElementById("directorStatus"),
-      sceneList: document.getElementById("sceneList"),
-      timelineTrack: document.getElementById("timelineTrack"),
-      timelineTotalLabel: document.getElementById("timelineTotalLabel"),
-      videoLanguage: document.getElementById("videoLanguage"),
-      voiceName: document.getElementById("voiceName"),
-      voiceRate: document.getElementById("voiceRate"),
-      voiceRateVal: document.getElementById("voiceRateVal"),
-      pauseAfterSec: document.getElementById("pauseAfterSec"),
-      pauseAfterSecVal: document.getElementById("pauseAfterSecVal"),
-      strictTimingFit: document.getElementById("strictTimingFit"),
-      videoTransition: document.getElementById("videoTransition"),
-      bgmEnabled: document.getElementById("bgmEnabled"),
-      bgmVolume: document.getElementById("bgmVolume"),
-      bgmVolumeVal: document.getElementById("bgmVolumeVal"),
-      subtitleEnabled: document.getElementById("subtitleEnabled"),
-      captionControls: document.getElementById("captionControls"),
-      subtitleStyle: document.getElementById("subtitleStyle"),
-      subtitlePosition: document.getElementById("subtitlePosition"),
-      textColor: document.getElementById("textColor"),
-      accentColor: document.getElementById("accentColor"),
-      fontSize: document.getElementById("fontSize"),
-      fontSizeVal: document.getElementById("fontSizeVal"),
-      strokeWidth: document.getElementById("strokeWidth"),
-      strokeWidthVal: document.getElementById("strokeWidthVal"),
-      bgPill: document.getElementById("bgPill"),
-      stageFrame: document.getElementById("stageFrame"),
-      stageSceneBadge: document.getElementById("stageSceneBadge"),
-      stageTimeBadge: document.getElementById("stageTimeBadge"),
-      stageVisualDesc: document.getElementById("stageVisualDesc"),
-      stageCaption: document.getElementById("stageCaption"),
-      stageCaptionText: document.getElementById("stageCaptionText"),
-      stageProgressBar: document.getElementById("stageProgressBar"),
-      playPreviewBtn: document.getElementById("playPreviewBtn"),
-      stopPreviewBtn: document.getElementById("stopPreviewBtn"),
-      generateBtn: document.getElementById("generateBtn"),
-      copyJsonBtn: document.getElementById("copyJsonBtn"),
-      statusBox: document.getElementById("statusBox"),
-      gallery: document.getElementById("gallery"),
-      tokenBadge: document.getElementById("tokenBadge"),
-      settingsModal: document.getElementById("settingsModal"),
-      ghToken: document.getElementById("ghToken"),
-      browserGeminiKey: document.getElementById("browserGeminiKey"),
-      ugcFileInput: document.getElementById("ugcFileInput"),
-      uploadUgcBtn: document.getElementById("uploadUgcBtn"),
-      ugcUploadStatus: document.getElementById("ugcUploadStatus"),
-      ugcAssetList: document.getElementById("ugcAssetList"),
-    };
-
-    let currentAspect = "9:16";
-    let currentWorkflow = "flow_ai";
-    let ugcFiles = [];
+    // State
+    let currentView = "vids";
+    let aiMode = "create"; // create | edit | animate | extend
+    let activeSceneIdx = 0;
+    let pendingLocalFile = null; // File object waiting to auto-upload on Generate
+    let pendingLocalUrl = "";
+    let repoAssets = [];
     let pollTimer = null;
     let previewTimer = null;
-    let activePreviewIdx = 0;
+    let lastRenderedVideoUrl = "";
 
     let scenes = [
       {
-        id: 1,
-        narration: "A lone astronaut steps onto glowing red Mars sand as twin moons rise.",
-        visual_prompt: "Wide cinematic shot of a lone astronaut in a white spacesuit stepping onto red Martian sand dunes under a twilight sky with two glowing moons, dust swirling around boots, photorealistic, 35mm film grain",
-        stock_query: "astronaut mars red desert",
-        duration_mode: "auto_voice",
-        duration_sec: 4.5,
+        prompt: "",
+        script: "",
+        duration_sec: 5,
+        ugc_asset: "",
         camera_motion: "zoom_in",
-        transition: "fade",
-        visual_source: "ai_keyframe_i2v",
-        ugc_asset: "",
-        seed: 42101,
-      },
-      {
-        id: 2,
-        narration: "Ahead, an ancient obsidian temple hums with blue energy.",
-        visual_prompt: "Tracking shot approaching a towering black obsidian alien temple half-buried in Mars canyon rocks, pulsing cyan bioluminescent runes carved into the doorway, dramatic atmospheric mist",
-        stock_query: "ancient glowing temple canyon",
-        duration_mode: "auto_voice",
-        duration_sec: 4.0,
-        camera_motion: "pan_right",
-        transition: "dissolve",
-        visual_source: "ai_keyframe_i2v",
-        ugc_asset: "",
-        seed: 42132,
       },
     ];
 
-    const TEMPLATES = {
-      scifi: {
-        lang: "en",
-        voiceover: true,
-        locked: true,
-        source: "ai_keyframe_i2v",
-        scenes: [
-          {
-            narration: "A lone astronaut steps onto glowing red Mars sand as twin moons rise.",
-            visual_prompt: "Wide cinematic shot of a lone astronaut stepping onto red Martian sand dunes under a twilight sky with two moons, dust swirling around boots, photorealistic",
-            stock_query: "astronaut mars desert",
-            camera_motion: "zoom_in",
-            duration_mode: "auto_voice",
-            duration_sec: 4.5,
-          },
-          {
-            narration: "Ahead, an ancient obsidian temple hums with blue energy.",
-            visual_prompt: "Tracking shot approaching a towering black obsidian temple half-buried in Mars canyon rocks, pulsing cyan runes on the doorway, atmospheric mist",
-            stock_query: "glowing temple mist",
-            camera_motion: "pan_right",
-            duration_mode: "auto_voice",
-            duration_sec: 4.0,
-          },
-        ],
-      },
-      product: {
-        lang: "en",
-        voiceover: true,
-        locked: true,
-        source: "ai_keyframe_i2v",
-        scenes: [
-          {
-            narration: "Meet the precision titanium smartwatch built for extreme endurance.",
-            visual_prompt: "Macro studio shot of a sleek brushed titanium smartwatch resting on dark wet basalt rock with subtle water droplets, dramatic rim lighting",
-            stock_query: "luxury smartwatch macro",
-            camera_motion: "zoom_in",
-            duration_mode: "strict",
-            duration_sec: 4.0,
-          },
-          {
-            narration: "Zero distractions, fourteen-day battery, and crystal sapphire glass.",
-            visual_prompt: "Close-up of a runner checking a glowing titanium smartwatch on a misty mountain ridge at sunrise, crisp athletic realism",
-            stock_query: "runner smartwatch mountain sunrise",
-            camera_motion: "pan_left",
-            duration_mode: "strict",
-            duration_sec: 4.0,
-          },
-        ],
-      },
-      hindi: {
-        lang: "hi",
-        voiceover: true,
-        locked: true,
-        source: "ai_keyframe_i2v",
-        scenes: [
-          {
-            narration: "अंतरिक्ष पूरी तरह शांत है, क्योंकि वहां हवा नहीं होती।",
-            visual_prompt: "Deep outer space view of glowing Earth horizon with silent floating starfield and faint blue atmosphere, ultra realistic NASA cinema photography",
-            stock_query: "earth from space stars",
-            camera_motion: "zoom_in",
-            duration_mode: "auto_voice",
-            duration_sec: 4.5,
-          },
-          {
-            narration: "बिना हवा के, ध्वनि की तरंगें कभी आगे नहीं बढ़ सकतीं।",
-            visual_prompt: "Two astronauts floating peacefully outside a sunlit space station above Earth, helmet visors reflecting blue planet, cinematic stillness",
-            stock_query: "astronaut spacewalk earth",
-            camera_motion: "zoom_out",
-            duration_mode: "auto_voice",
-            duration_sec: 4.5,
-          },
-        ],
-      },
-      silent: {
-        lang: "en",
-        voiceover: false,
-        locked: true,
-        source: "ai_keyframe_i2v",
-        scenes: [
-          {
-            narration: "",
-            visual_prompt: "Slow-motion close-up of rain falling on neon-lit Tokyo cobblestone street at night, glowing pink and cyan reflections in puddles, 50mm f1.4",
-            stock_query: "tokyo rain neon night",
-            camera_motion: "pan_right",
-            duration_mode: "strict",
-            duration_sec: 5.0,
-          },
-          {
-            narration: "",
-            visual_prompt: "Steam rising from a ceramic matcha cup on a warm wooden cafe counter by a rainy window, soft morning bokeh",
-            stock_query: "steam tea cup rainy window",
-            camera_motion: "zoom_in",
-            duration_mode: "strict",
-            duration_sec: 5.0,
-          },
-        ],
-      },
+    const els = {
+      vidsShell: document.getElementById("vidsShell"),
+      flowShell: document.getElementById("flowShell"),
+      aspectSelect: document.getElementById("aspectSelect"),
+      tbVoiceToggle: document.getElementById("tbVoiceToggle"),
+      tbCcToggle: document.getElementById("tbCcToggle"),
+      tbTimingSummary: document.getElementById("tbTimingSummary"),
+      canvasFrame: document.getElementById("canvasFrame"),
+      canvasRefImg: document.getElementById("canvasRefImg"),
+      canvasVideo: document.getElementById("canvasVideo"),
+      canvasPlaceholder: document.getElementById("canvasPlaceholder"),
+      canvasCaption: document.getElementById("canvasCaption"),
+      vidsStatusPill: document.getElementById("vidsStatusPill"),
+      flowStatusBanner: document.getElementById("flowStatusBanner"),
+      tlScenes: document.getElementById("tlScenes"),
+      tlTimeLabel: document.getElementById("tlTimeLabel"),
+      vidsPrompt: document.getElementById("vidsPrompt"),
+      vidsScript: document.getElementById("vidsScript"),
+      scriptWrap: document.getElementById("scriptWrap"),
+      scriptTimingHint: document.getElementById("scriptTimingHint"),
+      flowPrompt: document.getElementById("flowPrompt"),
+      sharedPhotoInput: document.getElementById("sharedPhotoInput"),
+      ingEmpty: document.getElementById("ingEmpty"),
+      ingFilled: document.getElementById("ingFilled"),
+      ingThumb: document.getElementById("ingThumb"),
+      ingName: document.getElementById("ingName"),
+      ingSub: document.getElementById("ingSub"),
+      repoAssetChips: document.getElementById("repoAssetChips"),
+      flowRefThumb: document.getElementById("flowRefThumb"),
+      flowRefLabel: document.getElementById("flowRefLabel"),
+      openClipSettingsBtn: document.getElementById("openClipSettingsBtn"),
+      flowSettingsBtn: document.getElementById("flowSettingsBtn"),
+      vidsGenerateBtn: document.getElementById("vidsGenerateBtn"),
+      flowGenerateBtn: document.getElementById("flowGenerateBtn"),
+      tokenDotVids: document.getElementById("tokenDotVids"),
+      ghTokenInput: document.getElementById("ghTokenInput"),
+      optEngine: document.getElementById("optEngine"),
+      optAspect: document.getElementById("optAspect"),
+      optClips: document.getElementById("optClips"),
+      optDuration: document.getElementById("optDuration"),
+      optCamera: document.getElementById("optCamera"),
+      optStyleAnchor: document.getElementById("optStyleAnchor"),
+      optVoiceEnabled: document.getElementById("optVoiceEnabled"),
+      optLanguage: document.getElementById("optLanguage"),
+      optCaptions: document.getElementById("optCaptions"),
+      optVoiceRate: document.getElementById("optVoiceRate"),
+      optBgm: document.getElementById("optBgm"),
+      galleryGrid: document.getElementById("galleryGrid"),
     };
 
-    // Restore saved keys
-    els.ghToken.value = localStorage.getItem("crs_gh_token") || "";
-    els.browserGeminiKey.value = localStorage.getItem("crs_gemini_key") || "";
-    function updateTokenBadge() {
-      const hasTok = Boolean(els.ghToken.value.trim());
-      els.tokenBadge.textContent = hasTok ? "Token: Connected" : "Token: Not Set";
-      els.tokenBadge.className = hasTok ? "pill ok" : "pill";
+    // Token persistence
+    els.ghTokenInput.value = localStorage.getItem("crs_gh_token") || "";
+    function updateTokenUI() {
+      const has = Boolean(els.ghTokenInput.value.trim());
+      els.tokenDotVids.className = has ? "status-dot ok" : "status-dot";
     }
-    els.ghToken.addEventListener("input", () => {
-      const v = els.ghToken.value.trim();
+    updateTokenUI();
+
+    document.getElementById("saveSetupBtn").addEventListener("click", () => {
+      const v = els.ghTokenInput.value.trim();
       if (v) localStorage.setItem("crs_gh_token", v);
       else localStorage.removeItem("crs_gh_token");
-      updateTokenBadge();
+      updateTokenUI();
+      document.getElementById("setupModal").classList.add("hidden");
     });
-    els.browserGeminiKey.addEventListener("input", () => {
-      const v = els.browserGeminiKey.value.trim();
-      if (v) localStorage.setItem("crs_gemini_key", v);
-      else localStorage.removeItem("crs_gemini_key");
-    });
-    updateTokenBadge();
 
-    // Modal controls
-    document.getElementById("openSettingsBtn").addEventListener("click", () => els.settingsModal.classList.remove("hidden"));
-    document.getElementById("quickTokenBtn").addEventListener("click", () => els.settingsModal.classList.remove("hidden"));
-    document.getElementById("closeSettingsBtn").addEventListener("click", () => els.settingsModal.classList.add("hidden"));
-
-    // Aspect ratio switch
-    els.aspectSwitch.querySelectorAll(".aspect-btn").forEach((btn) => {
+    // View switching (Vids Studio <-> Flow Home)
+    document.querySelectorAll(".view-pill").forEach((btn) => {
       btn.addEventListener("click", () => {
-        els.aspectSwitch.querySelectorAll(".aspect-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentAspect = btn.dataset.aspect;
-        updateStageStyle();
+        currentView = btn.dataset.view;
+        els.vidsShell.classList.toggle("hidden", currentView !== "vids");
+        els.flowShell.classList.toggle("hidden", currentView !== "flow");
+        document.querySelectorAll(".view-pill").forEach((b) => b.classList.toggle("active", b.dataset.view === currentView));
+        syncInputsToUI();
       });
     });
 
-    // Workflow mode switch
-    const MODE_HINTS = {
-      flow_ai: 'Generates prompt-exact keyframes via <strong>FLUX.1-schnell</strong> and animates them with <strong>Wan 2.2 I2V</strong> — zero random clips.',
-      vids_storyboard: 'Google Vids-style locked narration storyboard: pairs your word-for-word script with exact stock or AI visuals.',
-      ugc_studio: 'Animates your uploaded product/character photos from <code>assets/ugc/</code> with Wan 2.2 I2V &amp; exact script timing.',
+    // AI Mode tabs (Create / Edit / Animate / Extend)
+    document.querySelectorAll(".ai-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aiMode = btn.dataset.aimode;
+        document.querySelectorAll(".ai-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.aimode === aiMode));
+        if (aiMode === "edit") {
+          els.optVoiceEnabled.value = "true";
+          els.tbVoiceToggle.checked = true;
+          if (els.optCaptions.value === "false") els.optCaptions.value = "karaoke_highlight";
+          els.tbCcToggle.checked = true;
+        } else if (aiMode === "extend" && Number(els.optClips.value) < 2) {
+          els.optClips.value = "2";
+        }
+        syncInputsToUI();
+      });
+    });
+
+    // Quick Flow presets
+    const QUICK_FLOWS = {
+      girl: {
+        prompt: "The woman in the photo smiles warmly at the camera, holds up the product bottle toward the lens, and gently nods in soft natural daylight.",
+        script: "",
+        voice: "false",
+        lang: "en",
+      },
+      mars: {
+        prompt: "A lone astronaut walking across red Mars sand dunes toward a glowing ancient obsidian temple at twilight, cinematic dolly-in.",
+        script: "",
+        voice: "false",
+        lang: "en",
+      },
+      hindi: {
+        prompt: "Deep dark ocean underwater shot with glowing bioluminescent jellyfish floating silently.",
+        script: "समुद्र के सबसे गहरे हिस्से में सूरज की रोशनी भी नहीं पहुंचती, वहां सिर्फ चमकने वाले अजीब जीव रहते हैं।",
+        voice: "true",
+        lang: "hi",
+      },
     };
-    els.modeTabs.querySelectorAll(".mode-tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        els.modeTabs.querySelectorAll(".mode-tab").forEach((t) => t.classList.remove("active"));
-        tab.classList.add("active");
-        currentWorkflow = tab.dataset.workflow;
-        els.modeHint.innerHTML = MODE_HINTS[currentWorkflow];
-        if (currentWorkflow === "flow_ai") els.defaultVisualSource.value = "ai_keyframe_i2v";
-        else if (currentWorkflow === "vids_storyboard") els.defaultVisualSource.value = "stock_exact";
-        else if (currentWorkflow === "ugc_studio") els.defaultVisualSource.value = "ugc_asset";
-        scenes.forEach((s) => { s.visual_source = els.defaultVisualSource.value; });
-        renderScenes();
+    document.querySelectorAll("[data-quick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = QUICK_FLOWS[btn.dataset.quick];
+        if (!q) return;
+        scenes[activeSceneIdx].prompt = q.prompt;
+        scenes[activeSceneIdx].script = q.script;
+        els.optVoiceEnabled.value = q.voice;
+        els.optLanguage.value = q.lang;
+        els.tbVoiceToggle.checked = q.voice === "true";
+        if (q.voice === "true" && els.optCaptions.value === "false") {
+          els.optCaptions.value = "karaoke_highlight";
+          els.tbCcToggle.checked = true;
+        }
+        syncInputsToUI();
       });
     });
 
-    // Templates
-    document.querySelectorAll(".tpl-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        const t = TEMPLATES[chip.dataset.tpl];
-        if (!t) return;
-        els.videoLanguage.value = t.lang;
-        els.voiceoverEnabled.checked = t.voiceover;
-        els.scriptLocked.checked = t.locked;
-        els.defaultVisualSource.value = t.source;
-        scenes = t.scenes.map((sc, i) => ({
-          id: i + 1,
-          narration: sc.narration,
-          visual_prompt: sc.visual_prompt,
-          stock_query: sc.stock_query,
-          duration_mode: sc.duration_mode,
-          duration_sec: sc.duration_sec,
-          camera_motion: sc.camera_motion,
-          transition: els.videoTransition.value,
-          visual_source: t.source,
-          ugc_asset: "",
-          seed: 42100 + i * 31,
-        }));
-        els.masterPrompt.value = scenes.map((s) => s.narration || s.visual_prompt).join("\n---\n");
-        renderScenes();
-      });
+    // Photo / Ingredient Picker (1-click local or repo)
+    document.getElementById("ingredientsDrop").addEventListener("click", (e) => {
+      if (e.target.id === "removeIngBtn") return;
+      els.sharedPhotoInput.click();
+    });
+    document.getElementById("flowRefTile").addEventListener("click", () => els.sharedPhotoInput.click());
+
+    els.sharedPhotoInput.addEventListener("change", () => {
+      const file = els.sharedPhotoInput.files && els.sharedPhotoInput.files[0];
+      if (!file) return;
+      pendingLocalFile = file;
+      if (pendingLocalUrl) URL.revokeObjectURL(pendingLocalUrl);
+      pendingLocalUrl = URL.createObjectURL(file);
+      scenes[activeSceneIdx].ugc_asset = "";
+      lastRenderedVideoUrl = "";
+      syncInputsToUI();
     });
 
-    function estimateSpeechSec(text) {
+    document.getElementById("removeIngBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      pendingLocalFile = null;
+      if (pendingLocalUrl) URL.revokeObjectURL(pendingLocalUrl);
+      pendingLocalUrl = "";
+      scenes[activeSceneIdx].ugc_asset = "";
+      els.sharedPhotoInput.value = "";
+      syncInputsToUI();
+    });
+
+    // Modal triggers
+    document.getElementById("openSetupBtnVids").addEventListener("click", () => document.getElementById("setupModal").classList.remove("hidden"));
+    document.getElementById("openSetupBtnFlow").addEventListener("click", () => document.getElementById("setupModal").classList.remove("hidden"));
+    document.getElementById("closeSetupBtn").addEventListener("click", () => document.getElementById("setupModal").classList.add("hidden"));
+
+    document.getElementById("openClipSettingsBtn").addEventListener("click", () => document.getElementById("clipSettingsModal").classList.remove("hidden"));
+    document.getElementById("flowSettingsBtn").addEventListener("click", () => document.getElementById("clipSettingsModal").classList.remove("hidden"));
+    document.getElementById("closeClipSettingsBtn").addEventListener("click", () => {
+      document.getElementById("clipSettingsModal").classList.add("hidden");
+      syncInputsToUI();
+    });
+
+    document.getElementById("openProjectsBtnVids").addEventListener("click", () => {
+      document.getElementById("projectsModal").classList.remove("hidden");
+      loadGallery();
+    });
+    document.getElementById("openProjectsBtnFlow").addEventListener("click", () => {
+      document.getElementById("projectsModal").classList.remove("hidden");
+      loadGallery();
+    });
+    document.getElementById("closeProjectsBtn").addEventListener("click", () => document.getElementById("projectsModal").classList.add("hidden"));
+    document.getElementById("refreshGalleryBtn").addEventListener("click", loadGallery);
+    document.getElementById("refreshAssetsLink").addEventListener("click", loadRepoAssets);
+
+    // Sync inputs
+    els.vidsPrompt.addEventListener("input", () => {
+      scenes[activeSceneIdx].prompt = els.vidsPrompt.value;
+      els.flowPrompt.value = els.vidsPrompt.value;
+      renderTimeline();
+      updateCanvas();
+    });
+    els.flowPrompt.addEventListener("input", () => {
+      scenes[activeSceneIdx].prompt = els.flowPrompt.value;
+      els.vidsPrompt.value = els.flowPrompt.value;
+      renderTimeline();
+      updateCanvas();
+    });
+    els.vidsScript.addEventListener("input", () => {
+      scenes[activeSceneIdx].script = els.vidsScript.value;
+      syncInputsToUI();
+    });
+
+    els.aspectSelect.addEventListener("change", () => {
+      els.optAspect.value = els.aspectSelect.value;
+      syncInputsToUI();
+    });
+    els.optAspect.addEventListener("change", () => {
+      els.aspectSelect.value = els.optAspect.value;
+      syncInputsToUI();
+    });
+    els.tbVoiceToggle.addEventListener("change", () => {
+      els.optVoiceEnabled.value = String(els.tbVoiceToggle.checked);
+      syncInputsToUI();
+    });
+    els.tbCcToggle.addEventListener("change", () => {
+      els.optCaptions.value = els.tbCcToggle.checked ? "karaoke_highlight" : "false";
+      syncInputsToUI();
+    });
+    [els.optEngine, els.optClips, els.optDuration, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
+      el.addEventListener("change", syncInputsToUI);
+    });
+
+    document.getElementById("tbAddSceneBtn").addEventListener("click", addScene);
+    document.getElementById("clearSceneBtn").addEventListener("click", () => {
+      scenes[activeSceneIdx] = { prompt: "", script: "", duration_sec: Number(els.optDuration.value) || 5, ugc_asset: "", camera_motion: els.optCamera.value };
+      pendingLocalFile = null;
+      pendingLocalUrl = "";
+      lastRenderedVideoUrl = "";
+      syncInputsToUI();
+    });
+
+    function addScene() {
+      scenes.push({
+        prompt: "",
+        script: "",
+        duration_sec: Number(els.optDuration.value) || 5,
+        ugc_asset: scenes[activeSceneIdx]?.ugc_asset || "",
+        camera_motion: els.optCamera.value,
+      });
+      activeSceneIdx = scenes.length - 1;
+      syncInputsToUI();
+    }
+
+    function estimateVoiceSec(text) {
       const words = (text || "").trim().split(/\s+/).filter(Boolean).length;
       if (!words) return 0;
-      const rate = Number(els.voiceRate.value) || 1.05;
-      const pause = Number(els.pauseAfterSec.value) || 0.15;
-      // ~2.45 words/sec baseline at 1.0x
-      return Math.max(1.2, (words / (2.45 * rate)) + pause);
+      return Math.max(1.5, words / (2.45 * (Number(els.optVoiceRate.value) || 1.05)) + 0.15);
     }
 
-    function getSceneEffectiveDuration(sc) {
-      if (!els.voiceoverEnabled.checked || !sc.narration.trim()) {
-        return Number(sc.duration_sec) || 4.0;
+    function getSceneDur(sc) {
+      if (els.optVoiceEnabled.value === "true" && sc.script.trim()) {
+        return Number(estimateVoiceSec(sc.script).toFixed(1));
       }
-      if (sc.duration_mode === "strict") {
-        return Number(sc.duration_sec) || 4.0;
+      return Number(sc.duration_sec || els.optDuration.value || 5);
+    }
+
+    function syncInputsToUI() {
+      const sc = scenes[activeSceneIdx] || scenes[0];
+      els.vidsPrompt.value = sc.prompt;
+      els.flowPrompt.value = sc.prompt;
+      els.vidsScript.value = sc.script;
+
+      const voiceOn = els.optVoiceEnabled.value === "true";
+      els.tbVoiceToggle.checked = voiceOn;
+      els.tbCcToggle.checked = els.optCaptions.value !== "false";
+      els.scriptWrap.classList.toggle("hidden", !voiceOn && aiMode !== "edit");
+      els.scriptTimingHint.textContent = `~${estimateVoiceSec(sc.script).toFixed(1)}s spoken`;
+
+      // Reference image display
+      let refPreviewUrl = "";
+      let refLabel = "";
+      if (pendingLocalFile && pendingLocalUrl) {
+        refPreviewUrl = pendingLocalUrl;
+        refLabel = pendingLocalFile.name;
+        els.ingSub.textContent = "Will auto-upload & animate on Generate";
+      } else if (sc.ugc_asset) {
+        refPreviewUrl = `https://raw.githubusercontent.com/${owner}/${repo}/main/assets/ugc/${encodeURIComponent(sc.ugc_asset)}`;
+        refLabel = sc.ugc_asset;
+        els.ingSub.textContent = "Selected from repo assets/ugc/";
       }
-      return Number(estimateSpeechSec(sc.narration).toFixed(1));
-    }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-      })[c]);
-    }
+      els.ingEmpty.classList.toggle("hidden", Boolean(refLabel));
+      els.ingFilled.classList.toggle("hidden", !refLabel);
+      if (refLabel) {
+        els.ingThumb.src = refPreviewUrl;
+        els.ingName.textContent = refLabel;
+        els.flowRefThumb.src = refPreviewUrl;
+        els.flowRefThumb.classList.remove("hidden");
+        els.flowRefLabel.classList.add("hidden");
+      } else {
+        els.flowRefThumb.classList.add("hidden");
+        els.flowRefLabel.classList.remove("hidden");
+      }
 
-    function renderScenes() {
-      const voiceOn = els.voiceoverEnabled.checked;
-      const assetOpts = `<option value="">Select uploaded file...</option>` +
-        ugcFiles.map((f) => `<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)}</option>`).join("");
+      // Bottom summary pill
+      const clipsN = Math.max(scenes.length, Number(els.optClips.value) || 1);
+      const dur = Number(els.optDuration.value) || 5;
+      const engShort = els.optEngine.value === "stock_exact" ? "Stock" : (els.optEngine.value === "ai_direct_t2v" ? "Wan 2.1" : "Wan 2.2");
+      const pillText = `${engShort} • ${els.optAspect.value} • x${clipsN} • ${dur}s${voiceOn ? " • Voice" : ""} ▾`;
+      els.openClipSettingsBtn.textContent = pillText;
+      els.flowSettingsBtn.textContent = pillText;
 
-      els.sceneList.innerHTML = scenes.map((sc, idx) => {
-        const effDur = getSceneEffectiveDuration(sc);
-        const words = (sc.narration || "").trim().split(/\s+/).filter(Boolean).length;
-        return `
-          <div class="scene-card ${idx === activePreviewIdx ? "active-preview" : ""}" data-idx="${idx}">
-            <div class="scene-head">
-              <div class="scene-num">
-                <span>Scene ${idx + 1}</span>
-                <span class="scene-badge">${sc.duration_mode === "strict" || !voiceOn ? "STRICT" : "AUTO-VOICE"} • ${effDur.toFixed(1)}s</span>
-                ${voiceOn ? `<span class="hint">${words} words</span>` : `<span class="hint">Silent visual</span>`}
-              </div>
-              <div class="scene-controls">
-                <button type="button" class="icon-btn" onclick="previewSingleScene(${idx})">▶</button>
-                <button type="button" class="icon-btn" onclick="moveScene(${idx}, -1)">↑</button>
-                <button type="button" class="icon-btn" onclick="moveScene(${idx}, 1)">↓</button>
-                <button type="button" class="icon-btn" onclick="dupScene(${idx})">Dup</button>
-                <button type="button" class="icon-btn del" onclick="delScene(${idx})">✕</button>
-              </div>
-            </div>
-
-            ${voiceOn ? `
-              <div style="margin-bottom:8px;">
-                <label>
-                  <span>Exact Narration (Spoken Word-for-Word)</span>
-                  <span class="val">~${estimateSpeechSec(sc.narration).toFixed(1)}s spoken</span>
-                </label>
-                <textarea rows="2" oninput="updateSceneField(${idx}, 'narration', this.value)" placeholder="Exact words the AI voice will speak in Scene ${idx + 1}...">${escapeHtml(sc.narration)}</textarea>
-              </div>
-            ` : ""}
-
-            <div style="margin-bottom:8px;">
-              <label>
-                <span>Exact Visual Prompt (What Camera Shows)</span>
-                <button type="button" class="icon-btn" style="padding:1px 7px;font-size:10.5px;" onclick="copyNarrationToVisual(${idx})">Copy from script</button>
-              </label>
-              <textarea rows="2" oninput="updateSceneField(${idx}, 'visual_prompt', this.value)" placeholder="Exact subject, action, lighting, and camera angle for this scene...">${escapeHtml(sc.visual_prompt)}</textarea>
-            </div>
-
-            <div class="grid-4" style="margin-bottom:6px;">
-              <div>
-                <label>Visual Source</label>
-                <select onchange="updateSceneField(${idx}, 'visual_source', this.value, true)">
-                  <option value="ai_keyframe_i2v" ${sc.visual_source === "ai_keyframe_i2v" ? "selected" : ""}>AI Keyframe + Wan 2.2</option>
-                  <option value="ai_keyframe_motion" ${sc.visual_source === "ai_keyframe_motion" ? "selected" : ""}>AI Keyframe Motion</option>
-                  <option value="ai_direct_t2v" ${sc.visual_source === "ai_direct_t2v" ? "selected" : ""}>Direct AI Video</option>
-                  <option value="stock_exact" ${sc.visual_source === "stock_exact" ? "selected" : ""}>Exact Stock Clip</option>
-                  <option value="ugc_asset" ${sc.visual_source === "ugc_asset" ? "selected" : ""}>UGC Upload</option>
-                </select>
-              </div>
-              <div>
-                <label>Timing Mode</label>
-                <select onchange="updateSceneField(${idx}, 'duration_mode', this.value, true)">
-                  <option value="auto_voice" ${sc.duration_mode === "auto_voice" ? "selected" : ""}>Auto-Fit Voice</option>
-                  <option value="strict" ${sc.duration_mode === "strict" ? "selected" : ""}>Strict Seconds</option>
-                </select>
-              </div>
-              <div>
-                <label>Strict Duration (s)</label>
-                <input type="number" min="1" max="30" step="0.5" value="${sc.duration_sec}" ${sc.duration_mode !== "strict" && voiceOn ? "disabled" : ""} oninput="updateSceneField(${idx}, 'duration_sec', Number(this.value))" />
-              </div>
-              <div>
-                <label>Camera Shot (Flow Motion)</label>
-                <select onchange="updateSceneField(${idx}, 'camera_motion', this.value)">
-                  <option value="zoom_in" ${sc.camera_motion === "zoom_in" ? "selected" : ""}>Dolly In (Zoom In)</option>
-                  <option value="zoom_out" ${sc.camera_motion === "zoom_out" ? "selected" : ""}>Dolly Out (Reveal)</option>
-                  <option value="tracking" ${sc.camera_motion === "tracking" ? "selected" : ""}>Tracking Shot</option>
-                  <option value="aerial" ${sc.camera_motion === "aerial" ? "selected" : ""}>Aerial Drone</option>
-                  <option value="handheld" ${sc.camera_motion === "handheld" ? "selected" : ""}>Handheld Cinema</option>
-                  <option value="pan_left" ${sc.camera_motion === "pan_left" ? "selected" : ""}>Pan Left</option>
-                  <option value="pan_right" ${sc.camera_motion === "pan_right" ? "selected" : ""}>Pan Right</option>
-                  <option value="static" ${sc.camera_motion === "static" ? "selected" : ""}>Static Tripod</option>
-                </select>
-              </div>
-            </div>
-
-            ${idx > 0 ? `
-              <div class="switch-chip" style="margin-bottom:8px;padding:6px 10px;">
-                <span style="font-size:12px;">🔗 <strong>Flow Scene Continuity:</strong> Start from Scene ${idx}'s last frame (Wan 2.2 I2V)</span>
-                <input type="checkbox" ${sc.continue_from_prev ? "checked" : ""} onchange="updateSceneField(${idx}, 'continue_from_prev', this.checked, true)" />
-              </div>
-            ` : ""}
-
-            <div class="grid-3">
-              <div>
-                <label>Stock Keywords (if Stock)</label>
-                <input type="text" value="${escapeHtml(sc.stock_query || "")}" oninput="updateSceneField(${idx}, 'stock_query', this.value)" placeholder="2-4 exact search words" />
-              </div>
-              <div>
-                <label>UGC Asset (if UGC)</label>
-                <select onchange="updateSceneField(${idx}, 'ugc_asset', this.value)" ${sc.visual_source !== "ugc_asset" ? "disabled" : ""}>
-                  ${assetOpts.replace(`value="${escapeHtml(sc.ugc_asset)}"`, `value="${escapeHtml(sc.ugc_asset)}" selected`)}
-                </select>
-              </div>
-              <div>
-                <label>Seed Lock <button type="button" class="icon-btn" style="padding:0 6px;font-size:10px;" onclick="rerollSeed(${idx})">🎲</button></label>
-                <input type="number" value="${sc.seed}" oninput="updateSceneField(${idx}, 'seed', Number(this.value))" />
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-
+      renderRepoChips();
       renderTimeline();
-      updateStageStyle();
+      updateCanvas();
+    }
+
+    function updateCanvas() {
+      const sc = scenes[activeSceneIdx] || scenes[0];
+      const asp = els.optAspect.value;
+      els.canvasFrame.className = "canvas-frame" + (asp === "16:9" ? " r169" : asp === "1:1" ? " r11" : "");
+
+      if (lastRenderedVideoUrl) {
+        els.canvasVideo.src = lastRenderedVideoUrl;
+        els.canvasVideo.classList.remove("hidden");
+        els.canvasRefImg.classList.add("hidden");
+        els.canvasPlaceholder.classList.add("hidden");
+        els.canvasCaption.classList.add("hidden");
+        return;
+      }
+
+      els.canvasVideo.classList.add("hidden");
+      let bgUrl = "";
+      if (pendingLocalFile && pendingLocalUrl && pendingLocalFile.type.startsWith("image/")) {
+        bgUrl = pendingLocalUrl;
+      } else if (sc.ugc_asset && /\.(jpg|jpeg|png|webp)$/i.test(sc.ugc_asset)) {
+        bgUrl = `https://raw.githubusercontent.com/${owner}/${repo}/main/assets/ugc/${encodeURIComponent(sc.ugc_asset)}`;
+      }
+      if (bgUrl) {
+        els.canvasRefImg.src = bgUrl;
+        els.canvasRefImg.classList.remove("hidden");
+      } else {
+        els.canvasRefImg.classList.add("hidden");
+      }
+
+      els.canvasPlaceholder.classList.toggle("hidden", Boolean(bgUrl));
+      if (!bgUrl) {
+        els.canvasPlaceholder.innerHTML = sc.prompt.trim()
+          ? `<strong>Scene ${activeSceneIdx + 1}</strong><br />${escapeHtml(sc.prompt.slice(0, 120))}`
+          : `<strong>Ready to generate</strong><br />Type your prompt &amp; optionally drop a UGC photo on the right, then click <strong>↑</strong>.`;
+      }
+
+      const showCap = els.optVoiceEnabled.value === "true" && els.optCaptions.value !== "false" && sc.script.trim();
+      els.canvasCaption.classList.toggle("hidden", !showCap);
+      if (showCap) els.canvasCaption.textContent = sc.script.trim().split(/\s+/).slice(0, 6).join(" ");
     }
 
     function renderTimeline() {
-      const durations = scenes.map(getSceneEffectiveDuration);
-      const total = durations.reduce((a, b) => a + b, 0);
-      els.timelineTotalLabel.textContent = `${total.toFixed(1)}s total`;
-      els.projectStats.textContent = `${scenes.length} Scene${scenes.length === 1 ? "" : "s"} • ~${total.toFixed(1)}s Exact`;
+      const total = scenes.reduce((acc, s) => acc + getSceneDur(s), 0);
+      els.tlTimeLabel.textContent = `00:00.0 / 00:${total.toFixed(1).padStart(4, "0")}`;
+      els.tbTimingSummary.textContent = `${scenes.length} scene${scenes.length > 1 ? "s" : ""} • ${total.toFixed(1)}s`;
 
-      els.timelineTrack.innerHTML = scenes.map((sc, idx) => {
-        const d = durations[idx];
-        const flex = Math.max(1, d);
-        return `
-          <div class="tl-block ${idx === activePreviewIdx ? "playing" : ""}" style="flex:${flex};" onclick="previewSingleScene(${idx})">
-            <span>S${idx + 1}</span>
-            <span>${d.toFixed(1)}s</span>
+      els.tlScenes.innerHTML = scenes.map((s, idx) => `
+        <div class="tl-scene-card ${idx === activeSceneIdx ? "active" : ""}" onclick="selectScene(${idx})">
+          <div class="tl-scene-top">
+            <span>Scene ${idx + 1}</span>
+            <span>${getSceneDur(s).toFixed(1)}s</span>
           </div>
-        `;
-      }).join("");
+          <div class="tl-scene-txt">${escapeHtml(s.prompt || s.script || "Describe scene...")}</div>
+        </div>
+      `).join("") + `<button type="button" class="tl-add-btn" onclick="addSceneFromTl()" title="Add scene">+</button>`;
     }
 
-    window.updateSceneField = (idx, key, val, rerender = false) => {
-      if (!scenes[idx]) return;
-      scenes[idx][key] = val;
-      if (rerender) renderScenes();
-      else {
-        renderTimeline();
-        if (idx === activePreviewIdx) updateStageContent(idx);
-      }
-    };
-    window.copyNarrationToVisual = (idx) => {
-      if (!scenes[idx]) return;
-      scenes[idx].visual_prompt = scenes[idx].narration;
-      renderScenes();
-    };
-    window.rerollSeed = (idx) => {
-      if (!scenes[idx]) return;
-      scenes[idx].seed = Math.floor(10000 + Math.random() * 899999);
-      renderScenes();
-    };
-    window.moveScene = (idx, dir) => {
-      const target = idx + dir;
-      if (target < 0 || target >= scenes.length) return;
-      [scenes[idx], scenes[target]] = [scenes[target], scenes[idx]];
-      activePreviewIdx = target;
-      renderScenes();
-    };
-    window.dupScene = (idx) => {
-      const copy = { ...scenes[idx], id: Date.now(), seed: scenes[idx].seed + 17 };
-      scenes.splice(idx + 1, 0, copy);
-      renderScenes();
-    };
-    window.delScene = (idx) => {
-      if (scenes.length <= 1) return;
-      scenes.splice(idx, 1);
-      activePreviewIdx = Math.min(activePreviewIdx, scenes.length - 1);
-      renderScenes();
-    };
-    window.previewSingleScene = (idx) => {
-      stopPreview();
-      activePreviewIdx = idx;
-      renderScenes();
-      updateStageContent(idx);
-    };
+    window.selectScene = (idx) => { activeSceneIdx = idx; lastRenderedVideoUrl = ""; syncInputsToUI(); };
+    window.addSceneFromTl = addScene;
 
-    els.addSceneBtn.addEventListener("click", () => {
-      scenes.push({
-        id: Date.now(),
-        narration: "",
-        visual_prompt: "",
-        stock_query: "",
-        duration_mode: els.voiceoverEnabled.checked ? "auto_voice" : "strict",
-        duration_sec: Number(els.defaultDuration.value) || 4.0,
-        camera_motion: "zoom_in",
-        transition: els.videoTransition.value,
-        visual_source: els.defaultVisualSource.value,
-        ugc_asset: "",
-        seed: Math.floor(10000 + Math.random() * 899999),
-      });
-      activePreviewIdx = scenes.length - 1;
-      renderScenes();
-    });
-
-    // Smart / Gemini Storyboard Builder
-    function splitTextLocally(text) {
-      const raw = text.trim();
-      if (!raw) return [];
-      if (raw.includes("---")) {
-        return raw.split(/\n?---+\n?/).map((s) => s.trim()).filter(Boolean);
-      }
-      const lines = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      if (lines.length > 1) return lines;
-      const sentences = raw.split(/(?<=[.!?।])\s+/).map((s) => s.trim()).filter(Boolean);
-      return sentences.length ? sentences : [raw];
+    function renderRepoChips() {
+      const activeAsset = scenes[activeSceneIdx]?.ugc_asset || "";
+      els.repoAssetChips.innerHTML = repoAssets.slice(0, 8).map((f) => `
+        <button type="button" class="repo-chip ${activeAsset === f.name ? "selected" : ""}" onclick="pickRepoAsset('${escapeHtml(f.name)}')">${escapeHtml(f.name)}</button>
+      `).join("");
     }
 
-    async function callBrowserGemini(promptText, key) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-        }),
-      });
-      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-      const data = await res.json();
-      return JSON.parse(data.candidates[0].content.parts[0].text);
-    }
+    window.pickRepoAsset = (name) => {
+      pendingLocalFile = null;
+      pendingLocalUrl = "";
+      scenes[activeSceneIdx].ugc_asset = scenes[activeSceneIdx].ugc_asset === name ? "" : name;
+      lastRenderedVideoUrl = "";
+      syncInputsToUI();
+    };
 
-    els.buildScenesBtn.addEventListener("click", async () => {
-      const raw = els.masterPrompt.value.trim();
-      if (!raw) {
-        els.directorStatus.textContent = "Enter a prompt or script first.";
+    // Quick local timing preview
+    function playQuickPreview() {
+      if (lastRenderedVideoUrl) {
+        els.canvasVideo.play();
         return;
       }
-      const locked = els.scriptLocked.checked;
-      const voiceOn = els.voiceoverEnabled.checked;
-      const vsrc = els.defaultVisualSource.value;
-      const defDur = Number(els.defaultDuration.value) || 4.0;
-      const targetN = Number(els.targetSceneCount.value) || 4;
-      const gemKey = els.browserGeminiKey.value.trim();
-
-      els.buildScenesBtn.disabled = true;
-      els.directorStatus.textContent = gemKey ? "Directing exact scenes with Gemini..." : "Splitting into exact scene cards...";
-
-      try {
-        let built = null;
-        if (gemKey) {
-          if (locked) {
-            const parts = splitTextLocally(raw);
-            const prompt = `You are a literal film director. NEVER alter narration. For each narration line, return a concrete English visual_prompt depicting the exact physical subject/action/setting (no text/watermarks) and 2-4 English stock_query words. Input: ${JSON.stringify(parts)}. Return JSON array: [{"visual_prompt":"...","stock_query":"...","camera_motion":"zoom_in"}]`;
-            const visuals = await callBrowserGemini(prompt, gemKey);
-            built = parts.map((p, i) => ({
-              narration: voiceOn ? p : "",
-              visual_prompt: (visuals[i] && visuals[i].visual_prompt) || p,
-              stock_query: (visuals[i] && visuals[i].stock_query) || "",
-              camera_motion: (visuals[i] && visuals[i].camera_motion) || "zoom_in",
-              duration_mode: voiceOn ? "auto_voice" : "strict",
-              duration_sec: defDur,
-            }));
-          } else {
-            const langLabel = els.videoLanguage.value === "hi" ? "Hindi (Devanagari)" : "English";
-            const prompt = `Break this prompt literally into ${targetN} sequential scenes without unrelated ideas. ${voiceOn ? `Write natural spoken narration in ${langLabel}.` : "Set narration to empty string."} visual_prompt must be concrete English matching the scene 1:1. Prompt: ${raw}. Return JSON array: [{"narration":"...","visual_prompt":"...","stock_query":"...","camera_motion":"zoom_in","duration_sec":4.0}]`;
-            built = await callBrowserGemini(prompt, gemKey);
-          }
-        } else {
-          const parts = splitTextLocally(raw);
-          built = parts.map((p) => ({
-            narration: voiceOn ? p : "",
-            visual_prompt: voiceOn ? "" : p,
-            stock_query: "",
-            camera_motion: "zoom_in",
-            duration_mode: voiceOn ? "auto_voice" : "strict",
-            duration_sec: defDur,
-          }));
-        }
-
-        if (Array.isArray(built) && built.length) {
-          scenes = built.map((item, i) => ({
-            id: Date.now() + i,
-            narration: voiceOn ? String(item.narration || "").trim() : "",
-            visual_prompt: String(item.visual_prompt || "").trim(),
-            stock_query: String(item.stock_query || "").trim(),
-            duration_mode: item.duration_mode === "strict" || !voiceOn ? "strict" : "auto_voice",
-            duration_sec: Number(item.duration_sec) || defDur,
-            camera_motion: item.camera_motion || "zoom_in",
-            transition: els.videoTransition.value,
-            visual_source: vsrc,
-            ugc_asset: "",
-            seed: 42100 + i * 31,
-          }));
-          activePreviewIdx = 0;
-          renderScenes();
-          els.directorStatus.textContent = gemKey
-            ? `Built ${scenes.length} scene(s) with exact visual prompts.`
-            : `Split into ${scenes.length} scene(s). Tip: Cloud Gemini will auto-fill blank visual prompts while keeping locked narration word-for-word!`;
-        }
-      } catch (err) {
-        els.directorStatus.textContent = `Fallback split used (${err.message}).`;
-      } finally {
-        els.buildScenesBtn.disabled = false;
-      }
-    });
-
-    // Live Stage Preview Styling & Playback
-    function updateStageStyle() {
-      els.targetSceneCountVal.textContent = els.targetSceneCount.value;
-      els.defaultDurationVal.textContent = `${Number(els.defaultDuration.value).toFixed(1)}s`;
-      els.voiceRateVal.textContent = `${Number(els.voiceRate.value).toFixed(2)}x`;
-      els.pauseAfterSecVal.textContent = `${Number(els.pauseAfterSec.value).toFixed(2)}s`;
-      els.bgmVolumeVal.textContent = Number(els.bgmVolume.value).toFixed(2);
-      els.fontSizeVal.textContent = `${els.fontSize.value}px`;
-      els.strokeWidthVal.textContent = els.strokeWidth.value;
-      els.captionControls.classList.toggle("hidden", !els.subtitleEnabled.checked);
-
-      els.stageFrame.className = "stage-frame" +
-        (currentAspect === "16:9" ? " ratio-16-9" : currentAspect === "1:1" ? " ratio-1-1" : "");
-
-      els.stageCaption.classList.toggle("hidden", !els.subtitleEnabled.checked);
-      const posMap = {
-        top: { top: "16%", bottom: "auto", transform: "none" },
-        center: { top: "52%", bottom: "auto", transform: "translateY(-50%)" },
-        two_thirds_bottom: { top: "auto", bottom: "20%", transform: "none" },
-        bottom: { top: "auto", bottom: "8%", transform: "none" },
-      };
-      const pos = posMap[els.subtitlePosition.value] || posMap.two_thirds_bottom;
-      els.stageCaption.style.top = pos.top;
-      els.stageCaption.style.bottom = pos.bottom;
-      els.stageCaption.style.transform = pos.transform;
-
-      const scale = currentAspect === "16:9" ? 0.32 : 0.28;
-      els.stageCaptionText.style.fontSize = `${Math.round(Number(els.fontSize.value) * scale)}px`;
-      els.stageCaptionText.style.color = els.textColor.value;
-      els.stageCaptionText.style.background = (els.bgPill.checked || els.subtitleStyle.value === "pill_box")
-        ? "rgba(0,0,0,0.75)"
-        : "transparent";
-      const sw = Number(els.strokeWidth.value);
-      els.stageCaptionText.style.textShadow = sw > 0
-        ? `0 0 ${Math.max(2, sw * 2)}px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.85)`
-        : "none";
-
-      updateStageContent(activePreviewIdx);
-    }
-
-    function updateStageContent(idx, activeWordIndex = -1) {
-      const sc = scenes[idx] || scenes[0];
-      if (!sc) return;
-      els.stageSceneBadge.textContent = `Scene ${idx + 1} / ${scenes.length}`;
-      els.stageVisualDesc.textContent = sc.visual_prompt
-        ? `🎥 ${sc.visual_prompt}`
-        : `🎥 Visual auto-directed from narration`;
-
-      const words = (sc.narration || "").trim().split(/\s+/).filter(Boolean);
-      if (!words.length) {
-        els.stageCaptionText.textContent = "(Silent cinematic scene)";
-        return;
-      }
-      if (els.subtitleStyle.value === "viral_pop") {
-        const w = words[Math.max(0, activeWordIndex % words.length)] || words[0];
-        els.stageCaptionText.textContent = w;
-      } else if (els.subtitleStyle.value === "karaoke_highlight" || els.subtitleStyle.value === "flow_cinematic") {
-        const chunkStart = activeWordIndex >= 0 ? Math.floor(activeWordIndex / 4) * 4 : 0;
-        const slice = words.slice(chunkStart, chunkStart + 4);
-        els.stageCaptionText.innerHTML = slice.map((w, i) => {
-          const globalIdx = chunkStart + i;
-          if (globalIdx === activeWordIndex) {
-            return `<span style="color:${els.accentColor.value};">${escapeHtml(w)}</span>`;
-          }
-          return escapeHtml(w);
-        }).join(" ");
-      } else {
-        els.stageCaptionText.textContent = words.slice(0, 6).join(" ");
-      }
-    }
-
-    function stopPreview() {
       if (previewTimer) clearInterval(previewTimer);
-      previewTimer = null;
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      els.stageProgressBar.style.width = "0%";
-      els.stageTimeBadge.textContent = "00:00.0";
-    }
 
-    els.stopPreviewBtn.addEventListener("click", stopPreview);
-
-    els.playPreviewBtn.addEventListener("click", () => {
-      stopPreview();
-      const durations = scenes.map(getSceneEffectiveDuration);
-      const total = durations.reduce((a, b) => a + b, 0);
-      if (!total) return;
-
-      const startMs = Date.now();
-      let lastSpokenScene = -1;
+      const durs = scenes.map(getSceneDur);
+      const total = durs.reduce((a, b) => a + b, 0);
+      const start = Date.now();
+      let lastSpoken = -1;
 
       previewTimer = setInterval(() => {
-        const elapsed = (Date.now() - startMs) / 1000;
-        if (elapsed >= total) {
-          stopPreview();
-          activePreviewIdx = 0;
-          renderScenes();
+        const elap = (Date.now() - start) / 1000;
+        if (elap >= total) {
+          clearInterval(previewTimer);
+          previewTimer = null;
+          els.tlTimeLabel.textContent = `00:00.0 / 00:${total.toFixed(1).padStart(4, "0")}`;
           return;
         }
-        els.stageProgressBar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
-        els.stageTimeBadge.textContent = `00:${elapsed.toFixed(1).padStart(4, "0")}`;
-
+        els.tlTimeLabel.textContent = `00:${elap.toFixed(1).padStart(4, "0")} / 00:${total.toFixed(1).padStart(4, "0")}`;
         let acc = 0;
-        let curIdx = 0;
-        let localElapsed = 0;
         for (let i = 0; i < scenes.length; i++) {
-          if (elapsed < acc + durations[i]) {
-            curIdx = i;
-            localElapsed = elapsed - acc;
+          if (elap < acc + durs[i]) {
+            if (i !== activeSceneIdx) {
+              activeSceneIdx = i;
+              syncInputsToUI();
+            }
+            if (i !== lastSpoken) {
+              lastSpoken = i;
+              if (els.optVoiceEnabled.value === "true" && scenes[i].script.trim() && "speechSynthesis" in window) {
+                const u = new SpeechSynthesisUtterance(scenes[i].script);
+                u.lang = els.optLanguage.value === "hi" ? "hi-IN" : "en-US";
+                u.rate = Number(els.optVoiceRate.value) || 1.05;
+                window.speechSynthesis.speak(u);
+              }
+            }
             break;
           }
-          acc += durations[i];
+          acc += durs[i];
         }
+      }, 100);
+    }
+    document.getElementById("tlPlayBtn").addEventListener("click", playQuickPreview);
+    document.getElementById("vidsPlayBtnTop").addEventListener("click", playQuickPreview);
 
-        if (curIdx !== activePreviewIdx) {
-          activePreviewIdx = curIdx;
-          renderScenes();
-        }
-
-        const sc = scenes[curIdx];
-        const words = (sc.narration || "").trim().split(/\s+/).filter(Boolean);
-        const wordIdx = words.length ? Math.min(words.length - 1, Math.floor((localElapsed / Math.max(0.4, durations[curIdx])) * words.length)) : -1;
-        updateStageContent(curIdx, wordIdx);
-
-        if (curIdx !== lastSpokenScene) {
-          lastSpokenScene = curIdx;
-          if (els.voiceoverEnabled.checked && sc.narration.trim() && "speechSynthesis" in window) {
-            window.speechSynthesis.cancel();
-            const utt = new SpeechSynthesisUtterance(sc.narration);
-            utt.lang = els.videoLanguage.value === "hi" ? "hi-IN" : "en-US";
-            utt.rate = Number(els.voiceRate.value) || 1.05;
-            window.speechSynthesis.speak(utt);
-          }
-        }
-      }, 90);
-    });
-
-    [
-      els.targetSceneCount, els.defaultDuration, els.voiceRate, els.pauseAfterSec,
-      els.bgmVolume, els.subtitleEnabled, els.subtitleStyle, els.subtitlePosition,
-      els.textColor, els.accentColor, els.fontSize, els.strokeWidth, els.bgPill,
-      els.voiceoverEnabled, els.videoLanguage,
-    ].forEach((el) => el.addEventListener("input", () => {
-      if (el === els.voiceoverEnabled) renderScenes();
-      else updateStageStyle();
-    }));
-
-    els.masterPrompt.addEventListener("input", () => {
-      const words = els.masterPrompt.value.trim().split(/\s+/).filter(Boolean).length;
-      els.masterWordCount.textContent = `${words} words`;
-    });
-
-    // Build GitHub Actions workflow payload
-    function buildPayload() {
-      const voiceOn = els.voiceoverEnabled.checked;
-      const cleanScenes = scenes.map((sc, i) => ({
-        index: i + 1,
-        narration: voiceOn ? sc.narration.trim() : "",
-        visual_prompt: sc.visual_prompt.trim(),
-        stock_query: (sc.stock_query || "").trim(),
-        duration_mode: voiceOn ? sc.duration_mode : "strict",
-        duration_sec: Number(sc.duration_sec) || 4.0,
-        camera_motion: sc.camera_motion || "zoom_in",
-        transition: els.videoTransition.value,
-        visual_source: sc.visual_source || els.defaultVisualSource.value,
-        ugc_asset: sc.ugc_asset || "",
-        continue_from_prev: Boolean(sc.continue_from_prev),
-        seed: Number(sc.seed) || (42100 + i * 31),
-      }));
-
-      const summaryTopic = els.masterPrompt.value.trim() ||
-        cleanScenes.map((s) => s.narration || s.visual_prompt).filter(Boolean).join(" | ").slice(0, 220) ||
-        "FlowStudio Video";
-
-      const extra = {
-        generation_mode: "flow_studio",
-        script_locked: els.scriptLocked.checked,
-        voiceover_enabled: voiceOn,
-        style_anchor: els.styleAnchor.value.trim(),
-        visual_source: els.defaultVisualSource.value,
-        default_scene_duration: Number(els.defaultDuration.value),
-        pause_after_sec: Number(els.pauseAfterSec.value),
-        strict_timing_fit: els.strictTimingFit.value,
-        voice_rate: Number(els.voiceRate.value),
-        video_transition: els.videoTransition.value,
-        transition_duration: els.videoTransition.value === "none" ? 0 : 0.30,
-        subtitle_style: els.subtitleStyle.value,
-        subtitle_position: els.subtitlePosition.value,
-        font_size: Number(els.fontSize.value),
-        text_fore_color: els.textColor.value,
-        accent_color: els.accentColor.value,
-        stroke_color: "#000000",
-        stroke_width: Number(els.strokeWidth.value),
-        subtitle_background_enabled: els.bgPill.checked,
-        subtitle_background_color: "#000000",
-        bgm_enabled: els.bgmEnabled.checked,
-        bgm_volume: Number(els.bgmVolume.value),
-        storyboard: cleanScenes,
-      };
-
-      return {
-        ref: "main",
-        inputs: {
-          video_topic: summaryTopic,
-          video_language: els.videoLanguage.value,
-          voice_name: els.voiceName.value,
-          video_aspect: currentAspect,
-          subtitle_enabled: String(els.subtitleEnabled.checked),
-          subtitle_style: els.subtitleStyle.value,
-          video_transition: els.videoTransition.value,
-          voice_rate: String(Number(els.voiceRate.value).toFixed(2)),
-          bgm_enabled: String(els.bgmEnabled.checked),
-          extra_options: JSON.stringify(extra),
-        },
-        extra,
-      };
+    function setStatus(html, kind = "warn") {
+      [els.vidsStatusPill, els.flowStatusBanner].forEach((el) => {
+        el.className = `canvas-status-pill show ${kind}`;
+        el.innerHTML = html;
+      });
     }
 
-    function showStatus(html, kind = "warn") {
-      els.statusBox.className = `status-box show ${kind}`;
-      els.statusBox.innerHTML = html;
+    async function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).split(",")[1] || "");
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(file);
+      });
     }
 
-    els.copyJsonBtn.addEventListener("click", async () => {
-      const payload = buildPayload();
-      await navigator.clipboard.writeText(payload.inputs.extra_options);
-      showStatus("Copied storyboard <code>extra_options</code> JSON!", "ok");
-    });
-
-    els.generateBtn.addEventListener("click", async () => {
-      const hasContent = scenes.some((s) => s.narration.trim() || s.visual_prompt.trim() || s.ugc_asset);
-      if (!hasContent) {
-        showStatus("Add at least one scene narration or visual prompt first.", "err");
-        return;
+    async function autoUploadPhotoIfPending(token) {
+      if (!pendingLocalFile) return "";
+      const safeName = pendingLocalFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      if (pendingLocalFile.size > 24 * 1024 * 1024) {
+        throw new Error(`${pendingLocalFile.name} is over 24 MB.`);
       }
-      const token = els.ghToken.value.trim();
+      setStatus(`Uploading ${escapeHtml(safeName)} to repo...`, "warn");
+      const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
+      let sha;
+      const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
+      if (check.ok) sha = (await check.json()).sha;
+      const content = await fileToBase64(pendingLocalFile);
+      const putRes = await fetch(apiUrl, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+        body: JSON.stringify({ message: `Upload ingredient ${safeName}`, content, branch: "main", ...(sha ? { sha } : {}) }),
+      });
+      if (!putRes.ok) {
+        throw new Error(`Photo upload failed (${putRes.status}). Make sure token has Contents: Read and write.`);
+      }
+      scenes[activeSceneIdx].ugc_asset = safeName;
+      pendingLocalFile = null;
+      await loadRepoAssets();
+      return safeName;
+    }
+
+    async function triggerGeneration() {
+      const token = els.ghTokenInput.value.trim();
       if (!token) {
-        showStatus(
-          `Add your GitHub token in <strong>Cloud Setup</strong> to trigger one-click cloud renders, or <a href="${WORKFLOW_URL}" target="_blank" rel="noopener">open GitHub Actions</a>.`,
-          "warn"
-        );
+        document.getElementById("setupModal").classList.remove("hidden");
+        setStatus("Add your GitHub token first in Cloud Setup.", "warn");
+        return;
+      }
+      const hasPrompt = scenes.some((s) => s.prompt.trim() || s.script.trim() || s.ugc_asset) || Boolean(pendingLocalFile);
+      if (!hasPrompt) {
+        setStatus("Enter a prompt (or attach a photo) first.", "err");
         return;
       }
 
-      const payload = buildPayload();
-      if (payload.inputs.extra_options.length > 60000) {
-        showStatus("Storyboard JSON is too large (>60KB). Shorten scene prompts slightly.", "err");
-        return;
-      }
-
-      els.generateBtn.disabled = true;
-      showStatus("Dispatching FlowStudio exact-scene render to GitHub Actions...", "warn");
+      els.vidsGenerateBtn.disabled = true;
+      els.flowGenerateBtn.disabled = true;
 
       try {
+        await autoUploadPhotoIfPending(token);
+
+        const voiceOn = els.optVoiceEnabled.value === "true";
+        const engine = els.optEngine.value;
+        const dur = Number(els.optDuration.value) || 5;
+        const clipsRequested = Number(els.optClips.value) || 1;
+        const capStyle = els.optCaptions.value;
+
+        let workingScenes = scenes.map((s) => ({ ...s }));
+        if (workingScenes.length === 1 && clipsRequested > 1) {
+          const base = workingScenes[0];
+          workingScenes = Array.from({ length: clipsRequested }, (_, i) => ({
+            ...base,
+            continue_from_prev: i > 0,
+          }));
+        }
+
+        const storyboard = workingScenes.map((s, idx) => ({
+          index: idx + 1,
+          narration: voiceOn ? s.script.trim() : "",
+          visual_prompt: s.prompt.trim(),
+          duration_mode: voiceOn && s.script.trim() ? "auto_voice" : "strict",
+          duration_sec: dur,
+          camera_motion: s.camera_motion || els.optCamera.value,
+          transition: idx > 0 && s.continue_from_prev ? "none" : "fade",
+          visual_source: s.ugc_asset ? "ugc_asset" : engine,
+          ugc_asset: s.ugc_asset || "",
+          continue_from_prev: Boolean(s.continue_from_prev || (aiMode === "extend" && idx > 0)),
+          seed: 42100 + idx * 31,
+        }));
+
+        const topicSummary = storyboard.map((s) => s.visual_prompt || s.narration).filter(Boolean).join(" | ").slice(0, 220) || "FlowStudio Video";
+        const extra = {
+          generation_mode: "flow_studio",
+          script_locked: true,
+          voiceover_enabled: voiceOn,
+          refine_action_prompts: true,
+          style_anchor: els.optStyleAnchor.value.trim(),
+          visual_source: engine,
+          default_ugc_asset: scenes[activeSceneIdx]?.ugc_asset || "",
+          default_scene_duration: dur,
+          voice_rate: Number(els.optVoiceRate.value) || 1.05,
+          subtitle_style: capStyle === "false" ? "karaoke_highlight" : capStyle,
+          bgm_enabled: els.optBgm.value === "true",
+          bgm_volume: 0.14,
+          storyboard,
+        };
+
+        const inputs = {
+          video_topic: topicSummary,
+          video_language: els.optLanguage.value,
+          voice_name: "",
+          video_aspect: els.optAspect.value,
+          subtitle_enabled: String(voiceOn && capStyle !== "false"),
+          subtitle_style: extra.subtitle_style,
+          video_transition: "fade",
+          voice_rate: String(extra.voice_rate.toFixed(2)),
+          bgm_enabled: String(extra.bgm_enabled),
+          extra_options: JSON.stringify(extra),
+        };
+
+        setStatus("Starting AI video generation on GitHub Cloud...", "warn");
         const dispatchTime = Date.now() - 5000;
         const res = await fetch(
           `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`,
@@ -1838,29 +1630,35 @@
               "X-GitHub-Api-Version": "2022-11-28",
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({ ref: payload.ref, inputs: payload.inputs }),
+            body: JSON.stringify({ ref: "main", inputs }),
           }
         );
         if (res.status !== 204) {
-          const text = await res.text();
-          throw new Error(`GitHub API ${res.status}: ${text.slice(0, 180)}`);
+          const txt = await res.text();
+          throw new Error(`GitHub API ${res.status}: ${txt.slice(0, 160)}`);
         }
-        showStatus("Triggered! Waiting for cloud runner to start scene generation...", "ok");
+
+        setStatus("Generating video in cloud... (usually 1–3 min)", "ok");
         startPolling(token, dispatchTime);
       } catch (err) {
-        showStatus(`Dispatch failed: ${escapeHtml(err.message)}`, "err");
-        els.generateBtn.disabled = false;
+        setStatus(escapeHtml(err.message), "err");
+        els.vidsGenerateBtn.disabled = false;
+        els.flowGenerateBtn.disabled = false;
       }
-    });
+    }
+
+    els.vidsGenerateBtn.addEventListener("click", triggerGeneration);
+    els.flowGenerateBtn.addEventListener("click", triggerGeneration);
 
     function startPolling(token, sinceMs) {
       if (pollTimer) clearInterval(pollTimer);
-      let attempts = 0;
+      let tries = 0;
       pollTimer = setInterval(async () => {
-        attempts += 1;
-        if (attempts > 120) {
+        tries += 1;
+        if (tries > 120) {
           clearInterval(pollTimer);
-          els.generateBtn.disabled = false;
+          els.vidsGenerateBtn.disabled = false;
+          els.flowGenerateBtn.disabled = false;
           return;
         }
         try {
@@ -1872,102 +1670,36 @@
           const data = await res.json();
           const run = (data.workflow_runs || []).find((r) => new Date(r.created_at).getTime() >= sinceMs);
           if (!run) return;
-
           if (run.status === "completed") {
             clearInterval(pollTimer);
-            els.generateBtn.disabled = false;
+            els.vidsGenerateBtn.disabled = false;
+            els.flowGenerateBtn.disabled = false;
             if (run.conclusion === "success") {
-              showStatus(
-                `Done! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number} succeeded</a>. Refreshing gallery...`,
-                "ok"
-              );
-              setTimeout(loadGallery, 1500);
+              setStatus(`Video ready! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number}</a>`, "ok");
+              setTimeout(async () => {
+                await loadGallery(true);
+              }, 1500);
             } else {
-              showStatus(
-                `Run #${run.run_number} ended with <strong>${run.conclusion}</strong>. <a href="${run.html_url}" target="_blank" rel="noopener">Open logs</a>`,
-                "err"
-              );
+              setStatus(`Run #${run.run_number} ${run.conclusion}. <a href="${run.html_url}" target="_blank" rel="noopener">View logs</a>`, "err");
             }
           } else {
-            showStatus(
-              `Cloud render <strong>${run.status}</strong> (Run #${run.run_number}) — <a href="${run.html_url}" target="_blank" rel="noopener">watch live logs</a>`,
-              "warn"
-            );
+            setStatus(`Cloud status: <strong>${run.status}</strong> (Run #${run.run_number}) — <a href="${run.html_url}" target="_blank" rel="noopener">Logs</a>`, "warn");
           }
-        } catch {
-          // ignore transient poll error
-        }
+        } catch {}
       }, 6000);
     }
 
-    // UGC Assets Loader & Uploader
-    async function loadUgcFiles() {
+    async function loadRepoAssets() {
       try {
         const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc`);
-        if (!res.ok) throw new Error("Unable to list assets/ugc");
+        if (!res.ok) return;
         const items = await res.json();
-        ugcFiles = items.filter((f) => /\.(mp4|mov|m4v|webm|jpg|jpeg|png|webp)$/i.test(f.name));
-        els.ugcAssetList.innerHTML = ugcFiles.length
-          ? `Available in <code>assets/ugc/</code>: ${ugcFiles.map((f) => `<code>${escapeHtml(f.name)}</code>`).join(", ")}`
-          : "No files in <code>assets/ugc/</code> yet.";
-        renderScenes();
-      } catch {
-        els.ugcAssetList.textContent = "Could not load assets/ugc/ list right now.";
-      }
+        repoAssets = items.filter((f) => /\.(jpg|jpeg|png|webp|mp4|mov|webm)$/i.test(f.name));
+        renderRepoChips();
+      } catch {}
     }
 
-    async function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
-        reader.onerror = () => reject(reader.error || new Error("Read failed"));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    els.uploadUgcBtn.addEventListener("click", async () => {
-      const files = Array.from(els.ugcFileInput.files || []);
-      const token = els.ghToken.value.trim();
-      if (!files.length) {
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">Select one or more photos/videos first.</span>`;
-        return;
-      }
-      if (!token) {
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--warn);">Enter your GitHub token above first (needs Contents: Read and write).</span>`;
-        return;
-      }
-      els.uploadUgcBtn.disabled = true;
-      try {
-        let count = 0;
-        for (const file of files) {
-          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-          if (file.size > 24 * 1024 * 1024) throw new Error(`${file.name} exceeds 24 MB.`);
-          els.ugcUploadStatus.textContent = `Uploading ${safeName}...`;
-          const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
-          let sha;
-          const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
-          if (check.ok) sha = (await check.json()).sha;
-          const content = await fileToBase64(file);
-          const putRes = await fetch(apiUrl, {
-            method: "PUT",
-            headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
-            body: JSON.stringify({ message: `Upload asset ${safeName}`, content, branch: "main", ...(sha ? { sha } : {}) }),
-          });
-          if (!putRes.ok) throw new Error(`Upload failed (${putRes.status})`);
-          count += 1;
-        }
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--ok);">Uploaded ${count} file(s)!</span>`;
-        els.ugcFileInput.value = "";
-        await loadUgcFiles();
-      } catch (err) {
-        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">${escapeHtml(err.message)}</span>`;
-      } finally {
-        els.uploadUgcBtn.disabled = false;
-      }
-    });
-
-    // Gallery Loader & Delete
-    async function loadGallery() {
+    async function loadGallery(autoLoadNewest = false) {
       try {
         const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=12`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1976,65 +1708,72 @@
           .map((r) => ({ release: r, asset: (r.assets || []).find((a) => a.name.endsWith(".mp4")) }))
           .filter((x) => x.asset);
 
-        if (!videos.length) {
-          els.gallery.innerHTML = `<div class="hint">No rendered videos yet. Click <strong>Generate Exact Video on Cloud</strong> above to create your first FlowStudio video!</div>`;
-          return;
+        if (autoLoadNewest && videos.length) {
+          lastRenderedVideoUrl = videos[0].asset.browser_download_url;
+          updateCanvas();
         }
 
-        els.gallery.innerHTML = videos.map(({ release, asset }) => `
-          <article class="reel-card">
+        if (!videos.length) {
+          els.galleryGrid.innerHTML = `<div style="font-size:13px;color:var(--vids-muted);">No generated videos yet.</div>`;
+          return;
+        }
+        els.galleryGrid.innerHTML = videos.map(({ release, asset }) => `
+          <div class="reel-card">
             <video controls preload="metadata" src="${asset.browser_download_url}"></video>
             <div class="reel-meta">
-              <div class="reel-title">${escapeHtml(release.name || release.tag_name)}</div>
-              <div class="reel-sub">${(asset.size / (1024 * 1024)).toFixed(1)} MB • ${new Date(release.published_at).toLocaleDateString()}</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+              <strong style="line-height:1.3;">${escapeHtml(release.name || release.tag_name)}</strong>
+              <span style="color:var(--vids-muted);">${(asset.size / (1024 * 1024)).toFixed(1)} MB • ${new Date(release.published_at).toLocaleDateString()}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-soft" onclick="loadVideoOnStage('${asset.browser_download_url}')">Play on Stage</button>
                 <a class="btn btn-sm" href="${asset.browser_download_url}" download="${asset.name}">Download</a>
-                <a class="btn btn-sm" href="${release.html_url}" target="_blank" rel="noopener">Release</a>
-                <button type="button" class="btn btn-sm btn-danger" onclick="deleteReel(${release.id}, '${escapeHtml(release.tag_name)}', this)">Delete</button>
+                <button type="button" class="btn btn-sm" style="color:var(--err);" onclick="deleteRelease(${release.id}, '${escapeHtml(release.tag_name)}', this)">Delete</button>
               </div>
             </div>
-          </article>
+          </div>
         `).join("");
       } catch (err) {
-        els.gallery.innerHTML = `<div class="hint">Could not load releases (${escapeHtml(err.message)}).</div>`;
+        els.galleryGrid.innerHTML = `<div style="font-size:13px;color:var(--err);">${escapeHtml(err.message)}</div>`;
       }
     }
 
-    window.deleteReel = async (releaseId, tagName, btn) => {
-      const token = els.ghToken.value.trim();
+    window.loadVideoOnStage = (url) => {
+      lastRenderedVideoUrl = url;
+      document.getElementById("projectsModal").classList.add("hidden");
+      currentView = "vids";
+      els.vidsShell.classList.remove("hidden");
+      els.flowShell.classList.add("hidden");
+      document.querySelectorAll(".view-pill").forEach((b) => b.classList.toggle("active", b.dataset.view === "vids"));
+      updateCanvas();
+      els.canvasVideo.play().catch(() => {});
+    };
+
+    window.deleteRelease = async (id, tag, btn) => {
+      const token = els.ghTokenInput.value.trim();
       if (!token) {
-        showStatus("Add your GitHub token in <strong>Cloud Setup</strong> to delete videos.", "warn");
+        document.getElementById("setupModal").classList.remove("hidden");
         return;
       }
-      if (!confirm(`Delete ${tagName} permanently from GitHub Releases?`)) return;
+      if (!confirm(`Delete ${tag}?`)) return;
       btn.disabled = true;
-      btn.textContent = "Deleting...";
       try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/${releaseId}`, {
+        await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/${id}`, {
           method: "DELETE",
           headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` },
         });
-        if (!res.ok && res.status !== 204) throw new Error(`HTTP ${res.status}`);
-        await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/tags/${encodeURIComponent(tagName)}`, {
-          method: "DELETE",
-          headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` },
-        }).catch(() => {});
         await loadGallery();
-      } catch (err) {
+      } catch {
         btn.disabled = false;
-        btn.textContent = "Delete";
-        showStatus(`Delete failed: ${escapeHtml(err.message)}`, "err");
       }
     };
 
-    document.getElementById("refreshGalleryBtn").addEventListener("click", loadGallery);
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[c]);
+    }
 
-    // Initialize
-    els.masterPrompt.value = scenes.map((s) => s.narration).join("\n---\n");
-    els.masterWordCount.textContent = `${els.masterPrompt.value.trim().split(/\s+/).length} words`;
-    renderScenes();
-    loadUgcFiles();
-    loadGallery();
+    syncInputsToUI();
+    loadRepoAssets();
   </script>
 </body>
 </html>
