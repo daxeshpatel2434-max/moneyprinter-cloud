@@ -280,6 +280,9 @@ def split_text_to_scenes(text: str) -> list[str]:
     return sentences if sentences else [raw]
 
 
+# Fail fast: an overloaded Gemini model must not stall the whole render for minutes.
+GEMINI_TIMEOUT_SEC = 20
+GEMINI_MAX_ATTEMPTS = 3
 _GEMINI_DISCOVERY_SKIP = ("image", "tts", "live", "audio", "embedding", "vision", "robotics", "computer", "learnlm")
 _GEMINI_CACHE: dict[str, list[str]] = {}
 
@@ -335,7 +338,7 @@ def _gemini_generate_json(prompt_text: str, api_key: str) -> Any:
     if not api_key:
         raise ValueError("GEMINI_API_KEY is not configured.")
     last_err: Exception | None = None
-    for model in gemini_model_candidates(api_key)[:6]:
+    for model in gemini_model_candidates(api_key)[:GEMINI_MAX_ATTEMPTS]:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={urllib.parse.quote(api_key)}"
@@ -354,7 +357,7 @@ def _gemini_generate_json(prompt_text: str, api_key: str) -> Any:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=GEMINI_TIMEOUT_SEC) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
             text = body["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(text)
