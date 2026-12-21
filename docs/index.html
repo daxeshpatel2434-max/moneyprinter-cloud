@@ -3,346 +3,547 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cloud Reels Studio</title>
+  <title>FlowStudio Cloud — Exact Scene &amp; Script Video Generator</title>
   <style>
     :root {
-      --bg: #0b0d14;
-      --panel: #131724;
-      --panel-2: #1a2033;
-      --border: #262e48;
+      --bg: #08090e;
+      --surface: #10121b;
+      --surface-2: #171a26;
+      --surface-3: #1e2333;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
       --text: #f3f5fc;
-      --muted: #9aa4c2;
-      --accent: #7c5cff;
+      --muted: #939db8;
+      --accent: #6366f1;
       --accent-2: #22d3ee;
-      --ok: #22c55e;
+      --ok: #10b981;
       --warn: #f59e0b;
       --err: #ef4444;
       --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top right, #1b1640 0%, var(--bg) 48%);
+      background:
+        radial-gradient(900px 480px at 85% -10%, rgba(99, 102, 241, 0.18), transparent 60%),
+        radial-gradient(700px 420px at 10% 0%, rgba(34, 211, 238, 0.10), transparent 55%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
     }
-    header {
+    /* Top Google Flow / Vids Header */
+    .topbar {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(11, 13, 20, 0.85);
-      backdrop-filter: blur(12px);
+      z-index: 40;
+      background: rgba(8, 9, 14, 0.84);
+      backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
-      padding: 14px 20px;
+      padding: 10px 20px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      flex-wrap: wrap;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 12px;
     }
-    .logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #6366f1, #22d3ee);
       display: grid;
       place-items: center;
       font-weight: 800;
-      font-size: 18px;
+      font-size: 16px;
       color: #fff;
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
     }
-    .brand h1 {
+    .brand-meta h1 {
       margin: 0;
-      font-size: 17px;
+      font-size: 15px;
+      font-weight: 700;
       letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 12px;
+    .brand-meta p {
+      margin: 1px 0 0;
+      font-size: 11px;
       color: var(--muted);
     }
-    .header-actions {
-      display: flex;
-      gap: 8px;
+    .pill {
+      display: inline-flex;
       align-items: center;
-      flex-wrap: wrap;
-    }
-    .badge {
+      gap: 6px;
       font-size: 11px;
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(34, 197, 94, 0.14);
-      color: #86efac;
-      border: 1px solid rgba(34, 197, 94, 0.35);
-    }
-    .layout {
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px;
-      display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-      gap: 20px;
-    }
-    @media (max-width: 960px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--panel);
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      margin-bottom: 16px;
+      color: var(--text);
     }
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 14px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
+    .pill.ok {
+      background: rgba(16, 185, 129, 0.13);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+    .pill.cyan {
+      background: rgba(34, 211, 238, 0.12);
+      border-color: rgba(34, 211, 238, 0.32);
+      color: #67e8f9;
+    }
+    .topbar-center {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-    }
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
-      margin-bottom: 14px;
+      flex-wrap: wrap;
     }
-    @media (max-width: 560px) {
-      .tabs { grid-template-columns: 1fr; }
-    }
-    .tab {
+    .aspect-switch {
+      display: inline-flex;
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--muted);
-      padding: 10px 12px;
       border-radius: 10px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 13px;
-      transition: 0.15s ease;
+      padding: 3px;
+      gap: 2px;
     }
-    .tab.active {
-      border-color: var(--accent);
-      background: rgba(124, 92, 255, 0.18);
-      color: #fff;
-    }
-    .field {
-      margin-bottom: 12px;
-    }
-    label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .aspect-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
       font-size: 12px;
       font-weight: 600;
-      color: #cbd5f0;
-      margin-bottom: 6px;
-    }
-    label span.val {
-      color: var(--accent-2);
-      font-variant-numeric: tabular-nums;
-    }
-    input[type="text"], input[type="password"], textarea, select {
-      width: 100%;
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 13px;
-      outline: none;
-      font-family: inherit;
-    }
-    input:focus, textarea:focus, select:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(124, 92, 255, 0.25);
-    }
-    textarea { min-height: 76px; resize: vertical; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); }
-    input[type="color"] {
-      width: 100%;
-      height: 38px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      border-radius: 10px;
-      padding: 2px;
+      padding: 5px 10px;
+      border-radius: 7px;
       cursor: pointer;
     }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    @media (max-width: 560px) {
-      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .aspect-btn.active {
+      background: var(--accent);
+      color: #fff;
     }
-    .switch-row {
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    /* Mode Switcher Bar */
+    .mode-bar {
+      max-width: 1440px;
+      margin: 14px auto 0;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .mode-tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .mode-tab.active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(34, 211, 238, 0.16));
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.5);
+    }
+    /* Workspace Grid */
+    .workspace {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      margin-bottom: 10px;
-      font-size: 13px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
     }
-    .switch-row input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      accent-color: var(--accent);
-      cursor: pointer;
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      padding: 11px 16px;
+      gap: 6px;
+      padding: 8px 13px;
       border-radius: 10px;
-      font-weight: 700;
-      font-size: 13px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
       color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
       text-decoration: none;
       transition: 0.15s ease;
     }
-    .btn:hover { border-color: var(--accent); }
-    .btn-primary {
-      width: 100%;
-      padding: 14px 18px;
-      font-size: 15px;
+    .btn:hover { border-color: var(--accent); background: var(--surface-3); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+    .btn-accent {
+      background: linear-gradient(135deg, #6366f1, #3b82f6);
       border: none;
-      background: linear-gradient(135deg, var(--accent), #4f8cff);
       color: #fff;
-      box-shadow: 0 8px 24px rgba(124, 92, 255, 0.3);
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3);
     }
-    .btn-primary:hover { filter: brightness(1.08); }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-accent:hover { filter: brightness(1.08); }
+    .btn-primary-lg {
+      width: 100%;
+      padding: 13px 18px;
+      font-size: 14.5px;
+      font-weight: 700;
+      border-radius: 12px;
+    }
     .btn-danger {
-      border-color: rgba(239, 68, 68, 0.45);
+      border-color: rgba(239, 68, 68, 0.4);
       color: #fca5a5;
     }
     .btn-danger:hover {
-      background: rgba(239, 68, 68, 0.16);
+      background: rgba(239, 68, 68, 0.15);
       border-color: var(--err);
     }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
-    .hint {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.45;
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5f0;
+      margin-bottom: 5px;
     }
-    .hint a { color: var(--accent-2); }
-    .preview-wrap {
+    label .val {
+      color: var(--accent-2);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    input[type="text"], input[type="number"], input[type="password"], textarea, select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.24);
+    }
+    textarea { resize: vertical; line-height: 1.45; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    input[type="color"] {
+      width: 100%;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 2px;
+      cursor: pointer;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 680px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+    .switch-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 12.5px;
+    }
+    .switch-chip input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+    .hint code { font-family: var(--mono); color: #cbd5f0; }
+
+    /* Prompt Composer & Templates */
+    .template-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .tpl-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #cbd5f0;
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .tpl-chip:hover { border-color: var(--accent-2); color: #fff; }
+    .composer-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    /* Scene Storyboard Cards */
+    .scene-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .scene-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      transition: border-color 0.15s ease;
+    }
+    .scene-card.active-preview {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35);
+    }
+    .scene-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .scene-num {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .scene-badge {
+      background: rgba(99, 102, 241, 0.22);
+      color: #c7d2fe;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .scene-controls {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      color: var(--muted);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { color: #fff; border-color: var(--accent); }
+    .icon-btn.del:hover { color: #fca5a5; border-color: var(--err); }
+
+    /* Proportional Timeline Bar */
+    .timeline-strip {
+      margin-top: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .timeline-track {
+      display: flex;
+      gap: 4px;
+      height: 34px;
+      align-items: stretch;
+    }
+    .tl-block {
+      min-width: 44px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.32), rgba(34, 211, 238, 0.2));
+      border: 1px solid rgba(99, 102, 241, 0.5);
+      border-radius: 7px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: #e0e7ff;
+      cursor: pointer;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .tl-block.playing {
+      border-color: var(--accent-2);
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.36), rgba(99, 102, 241, 0.42));
+    }
+
+    /* Right Column Sticky Monitor */
+    .sticky-col {
+      position: sticky;
+      top: 72px;
+    }
+    @media (max-width: 1080px) {
+      .sticky-col { position: static; }
+    }
+    .stage-wrap {
       display: flex;
       justify-content: center;
-      padding: 10px 0 4px;
+      padding: 6px 0 10px;
     }
-    .phone-frame {
+    .stage-frame {
       position: relative;
       width: 240px;
       aspect-ratio: 9 / 16;
-      border-radius: 22px;
-      border: 2px solid #2e385a;
+      border-radius: 18px;
+      border: 1px solid var(--border-strong);
       overflow: hidden;
-      background: linear-gradient(160deg, #1b2845 0%, #3a1c71 55%, #0f172a 100%);
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      transition: aspect-ratio 0.25s ease, width 0.25s ease;
+      background: radial-gradient(circle at 30% 25%, #1f244d, #0d101b 70%);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+      transition: aspect-ratio 0.2s ease, width 0.2s ease;
     }
-    .phone-frame.ratio-16-9 {
-      width: 100%;
-      max-width: 420px;
-      aspect-ratio: 16 / 9;
-    }
-    .phone-frame.ratio-1-1 {
-      width: 290px;
-      aspect-ratio: 1 / 1;
-    }
-    .preview-glow {
+    .stage-frame.ratio-16-9 { width: 100%; max-width: 440px; aspect-ratio: 16 / 9; }
+    .stage-frame.ratio-1-1 { width: 280px; aspect-ratio: 1 / 1; }
+    .stage-visual-desc {
       position: absolute;
-      inset: 0;
-      background: radial-gradient(circle at 30% 25%, rgba(34, 211, 238, 0.28), transparent 55%),
-                  radial-gradient(circle at 80% 75%, rgba(124, 92, 255, 0.35), transparent 55%);
+      inset: 38px 14px auto 14px;
+      background: rgba(8, 9, 14, 0.62);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #cbd5f0;
+      line-height: 1.35;
+      max-height: 44%;
+      overflow: hidden;
     }
-    .preview-tag {
+    .stage-hud {
       position: absolute;
-      top: 10px;
+      top: 8px;
       left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       font-size: 10px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(0, 0, 0, 0.45);
+      font-family: var(--mono);
       color: #e2e8f0;
     }
-    .preview-caption {
+    .stage-badge {
+      background: rgba(0, 0, 0, 0.55);
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .stage-caption {
       position: absolute;
-      left: 14px;
-      right: 14px;
+      left: 12px;
+      right: 12px;
       text-align: center;
       font-weight: 800;
       line-height: 1.25;
       pointer-events: none;
-      transition: all 0.2s ease;
     }
-    .preview-caption span {
+    .stage-caption span.cap-box {
       display: inline-block;
-      padding: 2px 6px;
+      padding: 3px 8px;
       border-radius: 8px;
     }
-    @keyframes pop {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.09); }
+    .stage-progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.12);
     }
-    .pop-anim span { animation: pop 1.4s ease-in-out infinite; }
+    .stage-progress > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.12s linear;
+    }
+
+    /* Status & Stepper */
     .status-box {
       display: none;
       margin-top: 12px;
-      padding: 12px;
+      padding: 11px 13px;
       border-radius: 10px;
-      background: var(--panel-2);
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      font-size: 13px;
+      font-size: 12.5px;
       line-height: 1.5;
     }
     .status-box.show { display: block; }
-    .status-box.ok { border-color: rgba(34, 197, 94, 0.5); }
+    .status-box.ok { border-color: rgba(16, 185, 129, 0.5); }
     .status-box.err { border-color: rgba(239, 68, 68, 0.5); }
     .status-box.warn { border-color: rgba(245, 158, 11, 0.5); }
-    .ugc-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 150px;
-      overflow-y: auto;
-    }
-    .ugc-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      padding: 8px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-    }
+    .status-box a { color: var(--accent-2); }
+
+    /* Gallery */
     .gallery-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
     }
     .reel-card {
-      background: var(--panel-2);
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 12px;
       overflow: hidden;
@@ -351,7 +552,7 @@
     }
     .reel-card video {
       width: 100%;
-      max-height: 310px;
+      max-height: 290px;
       background: #000;
       display: block;
     }
@@ -362,135 +563,171 @@
       gap: 6px;
       flex: 1;
     }
-    .reel-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: #fff;
-      line-height: 1.3;
-    }
-    .reel-sub {
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .pill-row {
+    .reel-title { font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+    .reel-sub { font-size: 11px; color: var(--muted); }
+
+    /* Modal for Cloud Settings & Assets */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(4, 5, 10, 0.72);
+      backdrop-filter: blur(8px);
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-top: 2px;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 580px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <header>
+  <header class="topbar">
     <div class="brand">
-      <div class="logo">R</div>
-      <div>
-        <h1>Cloud Reels Studio</h1>
-        <p>100% free cloud rendering via GitHub Actions &amp; MoneyPrinterTurbo</p>
+      <div class="brand-icon">F</div>
+      <div class="brand-meta">
+        <h1>
+          FlowStudio Cloud
+          <span class="pill ok">Word-for-Word Locked</span>
+        </h1>
+        <p>Exact Scene AI Cinema &amp; Google Vids-style Storyboard on GitHub Cloud</p>
       </div>
     </div>
-    <div class="header-actions">
-      <span class="badge">Zero PC CPU/GPU</span>
+
+    <div class="topbar-center">
+      <div class="aspect-switch" id="aspectSwitch">
+        <button type="button" class="aspect-btn active" data-aspect="9:16">9:16 Reels</button>
+        <button type="button" class="aspect-btn" data-aspect="16:9">16:9 Cinema</button>
+        <button type="button" class="aspect-btn" data-aspect="1:1">1:1 Square</button>
+      </div>
+      <span class="pill cyan" id="projectStats">1 Scene • ~4.0s</span>
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" class="btn btn-sm" id="openSettingsBtn">Cloud Setup &amp; Assets</button>
       <a class="btn btn-sm" id="actionsLink" target="_blank" rel="noopener">Actions</a>
-      <a class="btn btn-sm" id="repoLink" target="_blank" rel="noopener">GitHub Repo</a>
+      <a class="btn btn-sm" id="repoLink" target="_blank" rel="noopener">GitHub</a>
     </div>
   </header>
 
-  <main class="layout">
-    <!-- Left Column: Controls -->
+  <div class="mode-bar">
+    <div class="mode-tabs" id="modeTabs">
+      <button type="button" class="mode-tab active" data-workflow="flow_ai">Flow Cinema (Prompt → AI Video)</button>
+      <button type="button" class="mode-tab" data-workflow="vids_storyboard">Vids Studio (Script + Exact Stock / AI)</button>
+      <button type="button" class="mode-tab" data-workflow="ugc_studio">UGC / Reference Animator</button>
+    </div>
+    <div class="hint" id="modeHint">
+      Generates prompt-exact keyframes via <strong>FLUX.1-schnell</strong> and animates them with <strong>Wan 2.2 I2V</strong> — zero random clips.
+    </div>
+  </div>
+
+  <main class="workspace">
+    <!-- Left Column: Director, Storyboard & Timing -->
     <section>
+      <!-- 1. Prompt & Word-for-Word Script Composer -->
       <div class="card">
-        <h2>
-          <span>1. Content &amp; Prompt</span>
-        </h2>
-
-        <div class="tabs">
-          <button type="button" class="tab active" data-mode="hf_ai_video">AI Video (HF Free)</button>
-          <button type="button" class="tab" data-mode="ugc">UGC Photos / Clips</button>
-        </div>
-
-        <div id="hfBox" class="field">
-          <div class="hint" style="background:rgba(124,92,255,0.12);border:1px solid rgba(124,92,255,0.4);padding:10px 12px;border-radius:10px;margin-bottom:10px;">
-            <strong>Direct Moving AI Video (ZeroGPU Free):</strong> Uses <strong>Wan 2.2</strong> (for Image-to-Video with your UGC photo — sharper faces &amp; natural motion!) or <strong>Wan 2.1 Fast / LTX-Video</strong> (Text-to-Video). Set <strong>Clips to Merge</strong> to combine multiple 5s clips into one longer video (e.g. 4 × 5s = 20s)!
-          </div>
-          <div class="grid-3">
-            <div class="field" style="margin-bottom:8px;">
-              <label for="hfDuration">Per-Clip Duration <span class="val" id="hfDurationVal">5s</span></label>
-              <input id="hfDuration" type="range" min="2" max="5" step="1" value="5" />
-            </div>
-            <div class="field" style="margin-bottom:8px;">
-              <label for="hfNumClips">Clips to Merge <span class="val" id="hfNumClipsVal">1 (5s)</span></label>
-              <input id="hfNumClips" type="range" min="1" max="5" step="1" value="1" />
-            </div>
-            <div class="field" style="margin-bottom:8px;">
-              <label for="hfInputImage">Reference Photo <span class="val">(optional)</span></label>
-              <select id="hfInputImage">
-                <option value="">None (Text-to-Video)</option>
-              </select>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
-            <input id="hfPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="flex:1;min-width:180px;background:var(--panel-2);border:1px dashed var(--accent);border-radius:10px;padding:7px;color:var(--text);font-size:12px;" />
-            <button type="button" class="btn btn-sm" id="uploadHfPhotoBtn">Upload Photo</button>
-          </div>
-          <div id="hfPhotoStatus" class="hint" style="margin-bottom:8px;">Upload your UGC photo above to animate it with <strong>Wan 2.2</strong> (token needs <strong>Contents: Read and write</strong>, or upload via GitHub folder).</div>
-          <div class="switch-row" style="margin-bottom:0;">
-            <div>
-              <strong>Add Voiceover + Captions + Music</strong>
-              <div class="hint">Off = fast raw moving AI video only. On = runs through MoneyPrinterTurbo too.</div>
-            </div>
-            <input type="checkbox" id="hfAddVoiceover" />
+        <div class="card-head">
+          <h2 class="card-title">1. Prompt &amp; Script Director</h2>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <label style="margin:0;gap:6px;cursor:pointer;" class="pill">
+              <input type="checkbox" id="scriptLocked" checked style="width:14px;height:14px;accent-color:var(--ok);" />
+              <span>🔒 Strict Word-for-Word Script</span>
+            </label>
+            <label style="margin:0;gap:6px;cursor:pointer;" class="pill">
+              <input type="checkbox" id="voiceoverEnabled" checked style="width:14px;height:14px;accent-color:var(--accent);" />
+              <span>🎙️ Voiceover</span>
+            </label>
           </div>
         </div>
 
-        <div id="ugcBox" class="field hidden">
-          <label>
-            <span>Your UGC Photos &amp; Videos (<code>assets/ugc/</code>)</span>
-            <a id="ugcUploadLink" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Open GitHub folder</a>
+        <div class="template-row">
+          <span class="hint" style="align-self:center;margin-right:4px;">Presets:</span>
+          <button type="button" class="tpl-chip" data-tpl="scifi">🚀 Mars Discovery (Flow)</button>
+          <button type="button" class="tpl-chip" data-tpl="product">⌚ Product Launch Ad</button>
+          <button type="button" class="tpl-chip" data-tpl="hindi">🇮🇳 Hindi Space Fact</button>
+          <button type="button" class="tpl-chip" data-tpl="silent">🎬 Silent AI Cinema</button>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <label for="masterPrompt">
+            <span id="masterPromptLabel">Master Script or Exact Visual Prompt (use --- to separate scenes)</span>
+            <span class="val" id="masterWordCount">0 words</span>
           </label>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
-            <input id="ugcFileInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple style="flex:1;min-width:180px;background:var(--panel-2);border:1px dashed var(--accent);border-radius:10px;padding:8px;color:var(--text);font-size:12px;" />
-            <button type="button" class="btn btn-sm" id="uploadUgcBtn">Upload to Repo</button>
-          </div>
-          <div id="ugcUploadStatus" class="hint" style="margin-bottom:8px;">
-            Direct upload needs your token to include <strong>Contents: Read and write</strong>. Otherwise click <strong>Open GitHub folder</strong> to drag &amp; drop files.
-          </div>
-          <div class="grid-2" style="margin-bottom:8px;">
-            <div class="field" style="margin-bottom:0;">
-              <label for="imageMotion">Photo Motion</label>
-              <select id="imageMotion">
-                <option value="zoom">Smooth Zoom (Ken Burns)</option>
-                <option value="static">Static (no zoom)</option>
-              </select>
-            </div>
-            <div class="field" style="margin-bottom:0;">
-              <label for="concatMode">Clip / Photo Order</label>
-              <select id="concatMode">
-                <option value="sequential">Sequential (exact order)</option>
-                <option value="random">Random shuffle</option>
-              </select>
-            </div>
-          </div>
-          <div id="ugcList" class="ugc-list">
-            <div class="hint">Loading files from GitHub...</div>
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="prompt">Prompt * <span class="val">Tip: separate multiple scenes with ---</span></label>
-          <textarea id="prompt" style="min-height:110px;" placeholder="Describe the exact video you want (or paste your script). For multi-clip reels, separate scenes with --- on a new line!"></textarea>
+          <textarea id="masterPrompt" rows="4" placeholder="Paste your exact word-for-word script (one scene per line or separated by ---), OR write a detailed prompt and click Build Scenes below!"></textarea>
         </div>
 
         <div class="grid-3">
-          <div class="field">
+          <div>
+            <label for="defaultVisualSource">Default Visual Engine</label>
+            <select id="defaultVisualSource">
+              <option value="ai_keyframe_i2v">AI Keyframe + Wan 2.2 I2V (Highest Accuracy)</option>
+              <option value="ai_keyframe_motion">AI Keyframe + Smooth Camera Motion (Ultra Fast)</option>
+              <option value="ai_direct_t2v">Direct AI Text-to-Video (Wan 2.1 / LTX)</option>
+              <option value="stock_exact">Exact Stock Footage (Pixabay / Pexels)</option>
+              <option value="ugc_asset">My Uploaded Photo/Clip (assets/ugc/)</option>
+            </select>
+          </div>
+          <div>
+            <label for="targetSceneCount">Auto-Storyboard Scenes <span class="val" id="targetSceneCountVal">4</span></label>
+            <input id="targetSceneCount" type="range" min="1" max="8" step="1" value="4" />
+          </div>
+          <div>
+            <label for="defaultDuration">Default Scene Duration <span class="val" id="defaultDurationVal">4.0s</span></label>
+            <input id="defaultDuration" type="range" min="2" max="10" step="0.5" value="4" />
+          </div>
+        </div>
+
+        <div class="composer-actions">
+          <button type="button" class="btn btn-accent" id="buildScenesBtn">✨ Build / Sync Storyboard Scenes</button>
+          <button type="button" class="btn" id="addSceneBtn">+ Add Blank Scene</button>
+          <span class="hint" id="directorStatus"></span>
+        </div>
+      </div>
+
+      <!-- 2. Scene-by-Scene Storyboard & Strict Timing -->
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">2. Scene Storyboard &amp; Strict Timing</h2>
+          <span class="hint">Every scene locks its exact narration, exact camera visual prompt, and exact seconds.</span>
+        </div>
+
+        <div id="sceneList" class="scene-list"></div>
+
+        <div class="timeline-strip">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="hint" style="font-weight:600;color:#cbd5f0;">Timeline Track (click a scene to preview)</span>
+            <span class="val" id="timelineTotalLabel" style="font-family:var(--mono);font-size:11px;color:var(--accent-2);">0.0s total</span>
+          </div>
+          <div class="timeline-track" id="timelineTrack"></div>
+        </div>
+      </div>
+
+      <!-- 3. Voiceover, Strict Timing & Captions -->
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">3. Voiceover, Strict Timing &amp; Captions</h2>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div>
             <label for="videoLanguage">Language</label>
             <select id="videoLanguage">
               <option value="en">English (en)</option>
               <option value="hi">Hindi (hi)</option>
             </select>
           </div>
-          <div class="field">
+          <div>
             <label for="voiceName">Edge TTS Voice</label>
             <select id="voiceName">
               <option value="">Auto-match language</option>
@@ -501,175 +738,206 @@
               <option value="hi-IN-SwaraNeural">Swara (HI-IN Female)</option>
             </select>
           </div>
-          <div class="field">
-            <label for="videoAspect">Aspect Ratio</label>
-            <select id="videoAspect">
-              <option value="9:16">9:16 (Reels/Shorts)</option>
-              <option value="16:9">16:9 (YouTube)</option>
-              <option value="1:1">1:1 (Square)</option>
-            </select>
+          <div>
+            <label for="voiceRate">Voice Speed <span class="val" id="voiceRateVal">1.05x</span></label>
+            <input id="voiceRate" type="range" min="0.75" max="1.45" step="0.05" value="1.05" />
+          </div>
+          <div>
+            <label for="pauseAfterSec">Scene Pause <span class="val" id="pauseAfterSecVal">0.15s</span></label>
+            <input id="pauseAfterSec" type="range" min="0" max="1" step="0.05" value="0.15" />
           </div>
         </div>
-      </div>
 
-      <div class="card">
-        <h2><span>2. Captions / CC &amp; Visual Quality</span></h2>
-
-        <div class="switch-row">
+        <div class="grid-3" style="margin-bottom:12px;">
           <div>
-            <strong>Enable CC / Subtitles</strong>
-            <div class="hint">Turn off to export a completely clean video with zero text.</div>
+            <label for="strictTimingFit">Strict Duration Behavior</label>
+            <select id="strictTimingFit">
+              <option value="auto_speed">Auto-fit speech speed to exact seconds</option>
+              <option value="expand_if_longer">Expand scene if voiceover is longer</option>
+            </select>
           </div>
-          <input type="checkbox" id="subtitleEnabled" checked />
+          <div>
+            <label for="videoTransition">Scene Transition</label>
+            <select id="videoTransition">
+              <option value="fade">Crossfade</option>
+              <option value="dissolve">Dissolve</option>
+              <option value="slide-in">Slide</option>
+              <option value="zoom-in">Smooth Up</option>
+              <option value="none">Hard Cut (0ms)</option>
+            </select>
+          </div>
+          <div>
+            <label for="bgmVolume">BGM Volume <span class="val" id="bgmVolumeVal">0.14</span></label>
+            <input id="bgmVolume" type="range" min="0" max="0.4" step="0.02" value="0.14" />
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="switch-chip">
+            <span>Enable Synced Captions (CC)</span>
+            <input type="checkbox" id="subtitleEnabled" checked />
+          </div>
+          <div class="switch-chip">
+            <span>Background Music</span>
+            <input type="checkbox" id="bgmEnabled" checked />
+          </div>
         </div>
 
         <div id="captionControls">
-          <div class="grid-2">
-            <div class="field">
-              <label for="subtitleStyle">Caption Style Preset</label>
+          <div class="grid-4" style="margin-bottom:10px;">
+            <div>
+              <label for="subtitleStyle">Caption Style</label>
               <select id="subtitleStyle">
-                <option value="viral_pop">Viral Pop (word-by-word + bounce)</option>
-                <option value="pill_box">Pill Box (dark rounded background)</option>
-                <option value="clean_sentence">Clean Sentence (classic)</option>
+                <option value="karaoke_highlight">Karaoke Word Highlight</option>
+                <option value="flow_cinematic">Flow Cinematic</option>
+                <option value="viral_pop">Viral Pop (Word Bounce)</option>
+                <option value="pill_box">Pill Box</option>
+                <option value="clean_sentence">Clean Sentence</option>
               </select>
             </div>
-            <div class="field">
-              <label for="subtitlePosition">Caption Position</label>
+            <div>
+              <label for="subtitlePosition">Position</label>
               <select id="subtitlePosition">
-                <option value="two_thirds_bottom">Two-thirds bottom (Reels safe)</option>
+                <option value="two_thirds_bottom">Two-thirds Bottom</option>
                 <option value="center">Center</option>
                 <option value="bottom">Bottom</option>
                 <option value="top">Top</option>
               </select>
             </div>
-          </div>
-
-          <div class="grid-3">
-            <div class="field">
+            <div>
               <label for="textColor">Text Color</label>
               <input id="textColor" type="color" value="#FFFFFF" />
             </div>
-            <div class="field">
-              <label for="fontSize">Font Size <span class="val" id="fontSizeVal">72px</span></label>
-              <input id="fontSize" type="range" min="36" max="110" step="2" value="72" />
+            <div>
+              <label for="accentColor">Active Word Color</label>
+              <input id="accentColor" type="color" value="#22D3EE" />
             </div>
-            <div class="field">
+          </div>
+
+          <div class="grid-3">
+            <div>
+              <label for="fontSize">Font Size <span class="val" id="fontSizeVal">68px</span></label>
+              <input id="fontSize" type="range" min="36" max="110" step="2" value="68" />
+            </div>
+            <div>
               <label for="strokeWidth">Outline <span class="val" id="strokeWidthVal">2.5</span></label>
               <input id="strokeWidth" type="range" min="0" max="6" step="0.5" value="2.5" />
             </div>
+            <div class="switch-chip" style="margin-top:16px;">
+              <span>Pill Backdrop</span>
+              <input type="checkbox" id="bgPill" />
+            </div>
           </div>
+        </div>
+      </div>
+    </section>
 
-          <div class="switch-row">
-            <span>Rounded background pill behind captions</span>
-            <input type="checkbox" id="bgPill" />
+    <!-- Right Column: Interactive Player & Cloud Render -->
+    <aside class="sticky-col">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Live Storyboard Preview</h2>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-accent" id="playPreviewBtn">▶ Play Preview</button>
+            <button type="button" class="btn btn-sm" id="stopPreviewBtn">■ Stop</button>
           </div>
         </div>
 
-        <div class="grid-3">
-          <div class="field">
-            <label for="videoTransition">Transition</label>
-            <select id="videoTransition">
-              <option value="fade-in">Fade In</option>
-              <option value="zoom-in">Zoom In</option>
-              <option value="shuffle">Shuffle</option>
-              <option value="slide-in">Slide In</option>
-              <option value="slide-out">Slide Out</option>
-              <option value="zoom-out">Zoom Out</option>
-              <option value="none">None (hard cut)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="clipDuration">Clip Pacing <span class="val" id="clipDurationVal">3s</span></label>
-            <input id="clipDuration" type="range" min="2" max="6" step="1" value="3" />
-          </div>
-          <div class="field">
-            <label for="voiceRate">Voice Speed <span class="val" id="voiceRateVal">1.05x</span></label>
-            <input id="voiceRate" type="range" min="0.8" max="1.4" step="0.05" value="1.05" />
+        <div class="stage-wrap">
+          <div class="stage-frame" id="stageFrame">
+            <div class="stage-hud">
+              <span class="stage-badge" id="stageSceneBadge">Scene 1 / 1</span>
+              <span class="stage-badge" id="stageTimeBadge">00:00.0</span>
+            </div>
+            <div class="stage-visual-desc" id="stageVisualDesc">
+              Visual prompt will appear here during preview...
+            </div>
+            <div class="stage-caption" id="stageCaption">
+              <span class="cap-box" id="stageCaptionText">Exact word-for-word preview</span>
+            </div>
+            <div class="stage-progress"><div id="stageProgressBar"></div></div>
           </div>
         </div>
 
-        <div class="grid-2">
-          <div class="switch-row">
-            <span>Background Music</span>
-            <input type="checkbox" id="bgmEnabled" checked />
-          </div>
-          <div class="switch-row">
-            <span>Match clips to script order</span>
-            <input type="checkbox" id="matchMaterials" checked />
-          </div>
-        </div>
-
-        <div class="field" id="bgmVolWrap">
-          <label for="bgmVolume">Music Volume <span class="val" id="bgmVolumeVal">0.18</span></label>
-          <input id="bgmVolume" type="range" min="0" max="0.5" step="0.02" value="0.18" />
-        </div>
-
-        <div class="field">
-          <label for="stopAt">Output Mode</label>
-          <select id="stopAt">
-            <option value="video">Full HD Reel (MP4 + direct preview, ~4–5 min)</option>
-            <option value="script">Quick Script Preview Only (~10 sec)</option>
-          </select>
+        <div class="hint" style="text-align:center;">
+          Preview verifies your exact word-for-word script, caption styling &amp; per-scene timing before cloud export.
         </div>
       </div>
 
       <div class="card">
-        <h2><span>3. Direct Cloud Trigger</span></h2>
-        <div class="field">
-          <label for="ghToken">
-            <span>GitHub Fine-Grained Token <span class="val">(saved only in your browser)</span></span>
-            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Create token</a>
-          </label>
-          <input id="ghToken" type="password" placeholder="github_pat_... (needs Actions: Read & write on this repo)" />
-          <div class="hint" style="margin-top:6px;">
-            Your <code>GEMINI_API_KEY</code> and <code>PIXABAY_API_KEY</code> stay safely inside GitHub Secrets — never in this page.
-            This optional token only lets this button trigger <strong>Generate Reel/Short</strong> directly.
-          </div>
+        <div class="card-head">
+          <h2 class="card-title">Cloud Export (GitHub Actions)</h2>
+          <span class="pill" id="tokenBadge">Token: Not Set</span>
         </div>
 
-        <button type="button" class="btn btn-primary" id="generateBtn">Generate on Cloud</button>
+        <button type="button" class="btn btn-accent btn-primary-lg" id="generateBtn">
+          Generate Exact Video on Cloud
+        </button>
 
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" id="copyJsonBtn">Copy extra_options JSON</button>
-          <a class="btn btn-sm" id="openWorkflowBtn" target="_blank" rel="noopener">Open in GitHub Actions</a>
+          <button type="button" class="btn btn-sm" id="copyJsonBtn">Copy Storyboard JSON</button>
+          <a class="btn btn-sm" id="openWorkflowBtn" target="_blank" rel="noopener">Open Workflow</a>
+          <button type="button" class="btn btn-sm" id="quickTokenBtn">Set Token</button>
         </div>
 
         <div id="statusBox" class="status-box"></div>
       </div>
-    </section>
-
-    <!-- Right Column: Live Preview & Gallery -->
-    <aside>
-      <div class="card">
-        <h2>
-          <span>Live Style Preview</span>
-          <span class="val" id="aspectLabel" style="color:var(--accent-2);font-size:12px;">9:16</span>
-        </h2>
-        <div class="preview-wrap">
-          <div class="phone-frame" id="phoneFrame">
-            <div class="preview-glow"></div>
-            <div class="preview-tag" id="previewTag">CC ON • viral_pop</div>
-            <div class="preview-caption pop-anim" id="previewCaption">
-              <span id="previewText">Space is completely silent</span>
-            </div>
-          </div>
-        </div>
-        <div class="hint" style="text-align:center;margin-top:8px;">
-          Instant preview of your caption style, color, size &amp; aspect ratio before cloud rendering.
-        </div>
-      </div>
 
       <div class="card">
-        <h2>
-          <span>Rendered Reels (Direct Preview)</span>
+        <div class="card-head">
+          <h2 class="card-title">Cloud Renders Gallery</h2>
           <button type="button" class="btn btn-sm" id="refreshGalleryBtn">Refresh</button>
-        </h2>
+        </div>
         <div id="gallery" class="gallery-grid">
-          <div class="hint">Loading published Reels from GitHub Releases...</div>
+          <div class="hint">Loading published videos from GitHub Releases...</div>
         </div>
       </div>
     </aside>
   </main>
+
+  <!-- Cloud Setup & UGC Assets Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="card-head">
+        <h2 class="card-title" style="font-size:14px;color:var(--text);">Cloud Setup &amp; Reference Assets</h2>
+        <button type="button" class="btn btn-sm" id="closeSettingsBtn">Close</button>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label for="ghToken">
+          <span>GitHub Fine-Grained Token (saved only in browser localStorage)</span>
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Create token</a>
+        </label>
+        <input id="ghToken" type="password" placeholder="github_pat_... (needs Actions: Read & write + Contents: Read & write for uploads)" />
+        <div class="hint" style="margin-top:5px;">
+          Your repository secrets (<code>GEMINI_API_KEY</code>, <code>HF_TOKEN</code>, <code>PIXABAY_API_KEY</code>) stay encrypted inside GitHub Actions.
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label for="browserGeminiKey">
+          <span>Optional Browser Gemini Key (for instant in-browser AI scene splitting)</span>
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Get free key</a>
+        </label>
+        <input id="browserGeminiKey" type="password" placeholder="AIza... (optional; cloud runner uses GitHub secret automatically)" />
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+      <div>
+        <label>
+          <span>Upload Photos / Clips to <code>assets/ugc/</code></span>
+          <a id="ugcUploadLink" target="_blank" rel="noopener" style="color:var(--accent-2);font-size:11px;">Open GitHub folder</a>
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <input id="ugcFileInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple style="flex:1;min-width:200px;background:var(--surface-2);border:1px dashed var(--accent);border-radius:10px;padding:7px;color:var(--text);font-size:12px;" />
+          <button type="button" class="btn btn-sm btn-accent" id="uploadUgcBtn">Upload to Repo</button>
+        </div>
+        <div id="ugcUploadStatus" class="hint" style="margin-bottom:8px;"></div>
+        <div id="ugcAssetList" class="hint">Loading assets...</div>
+      </div>
+    </div>
+  </div>
 
   <script>
     const DEFAULT_OWNER = "daxeshpatel2434-max";
@@ -696,201 +964,804 @@
     document.getElementById("ugcUploadLink").href = `${REPO_URL}/upload/main/assets/ugc`;
 
     const els = {
-      prompt: document.getElementById("prompt"),
-      language: document.getElementById("videoLanguage"),
-      voice: document.getElementById("voiceName"),
-      aspect: document.getElementById("videoAspect"),
-      ccEnabled: document.getElementById("subtitleEnabled"),
-      ccControls: document.getElementById("captionControls"),
-      style: document.getElementById("subtitleStyle"),
-      position: document.getElementById("subtitlePosition"),
+      aspectSwitch: document.getElementById("aspectSwitch"),
+      modeTabs: document.getElementById("modeTabs"),
+      modeHint: document.getElementById("modeHint"),
+      projectStats: document.getElementById("projectStats"),
+      scriptLocked: document.getElementById("scriptLocked"),
+      voiceoverEnabled: document.getElementById("voiceoverEnabled"),
+      masterPrompt: document.getElementById("masterPrompt"),
+      masterWordCount: document.getElementById("masterWordCount"),
+      defaultVisualSource: document.getElementById("defaultVisualSource"),
+      targetSceneCount: document.getElementById("targetSceneCount"),
+      targetSceneCountVal: document.getElementById("targetSceneCountVal"),
+      defaultDuration: document.getElementById("defaultDuration"),
+      defaultDurationVal: document.getElementById("defaultDurationVal"),
+      buildScenesBtn: document.getElementById("buildScenesBtn"),
+      addSceneBtn: document.getElementById("addSceneBtn"),
+      directorStatus: document.getElementById("directorStatus"),
+      sceneList: document.getElementById("sceneList"),
+      timelineTrack: document.getElementById("timelineTrack"),
+      timelineTotalLabel: document.getElementById("timelineTotalLabel"),
+      videoLanguage: document.getElementById("videoLanguage"),
+      voiceName: document.getElementById("voiceName"),
+      voiceRate: document.getElementById("voiceRate"),
+      voiceRateVal: document.getElementById("voiceRateVal"),
+      pauseAfterSec: document.getElementById("pauseAfterSec"),
+      pauseAfterSecVal: document.getElementById("pauseAfterSecVal"),
+      strictTimingFit: document.getElementById("strictTimingFit"),
+      videoTransition: document.getElementById("videoTransition"),
+      bgmEnabled: document.getElementById("bgmEnabled"),
+      bgmVolume: document.getElementById("bgmVolume"),
+      bgmVolumeVal: document.getElementById("bgmVolumeVal"),
+      subtitleEnabled: document.getElementById("subtitleEnabled"),
+      captionControls: document.getElementById("captionControls"),
+      subtitleStyle: document.getElementById("subtitleStyle"),
+      subtitlePosition: document.getElementById("subtitlePosition"),
       textColor: document.getElementById("textColor"),
+      accentColor: document.getElementById("accentColor"),
       fontSize: document.getElementById("fontSize"),
       fontSizeVal: document.getElementById("fontSizeVal"),
       strokeWidth: document.getElementById("strokeWidth"),
       strokeWidthVal: document.getElementById("strokeWidthVal"),
       bgPill: document.getElementById("bgPill"),
-      transition: document.getElementById("videoTransition"),
-      clipDuration: document.getElementById("clipDuration"),
-      clipDurationVal: document.getElementById("clipDurationVal"),
-      voiceRate: document.getElementById("voiceRate"),
-      voiceRateVal: document.getElementById("voiceRateVal"),
-      bgmEnabled: document.getElementById("bgmEnabled"),
-      bgmVolWrap: document.getElementById("bgmVolWrap"),
-      bgmVolume: document.getElementById("bgmVolume"),
-      bgmVolumeVal: document.getElementById("bgmVolumeVal"),
-      matchMaterials: document.getElementById("matchMaterials"),
-      stopAt: document.getElementById("stopAt"),
-      token: document.getElementById("ghToken"),
+      stageFrame: document.getElementById("stageFrame"),
+      stageSceneBadge: document.getElementById("stageSceneBadge"),
+      stageTimeBadge: document.getElementById("stageTimeBadge"),
+      stageVisualDesc: document.getElementById("stageVisualDesc"),
+      stageCaption: document.getElementById("stageCaption"),
+      stageCaptionText: document.getElementById("stageCaptionText"),
+      stageProgressBar: document.getElementById("stageProgressBar"),
+      playPreviewBtn: document.getElementById("playPreviewBtn"),
+      stopPreviewBtn: document.getElementById("stopPreviewBtn"),
       generateBtn: document.getElementById("generateBtn"),
       copyJsonBtn: document.getElementById("copyJsonBtn"),
       statusBox: document.getElementById("statusBox"),
-      phoneFrame: document.getElementById("phoneFrame"),
-      previewTag: document.getElementById("previewTag"),
-      previewCaption: document.getElementById("previewCaption"),
-      previewText: document.getElementById("previewText"),
-      aspectLabel: document.getElementById("aspectLabel"),
       gallery: document.getElementById("gallery"),
-      hfBox: document.getElementById("hfBox"),
-      hfDuration: document.getElementById("hfDuration"),
-      hfDurationVal: document.getElementById("hfDurationVal"),
-      hfNumClips: document.getElementById("hfNumClips"),
-      hfNumClipsVal: document.getElementById("hfNumClipsVal"),
-      hfInputImage: document.getElementById("hfInputImage"),
-      hfPhotoInput: document.getElementById("hfPhotoInput"),
-      uploadHfPhotoBtn: document.getElementById("uploadHfPhotoBtn"),
-      hfPhotoStatus: document.getElementById("hfPhotoStatus"),
-      hfAddVoiceover: document.getElementById("hfAddVoiceover"),
-      ugcBox: document.getElementById("ugcBox"),
-      ugcList: document.getElementById("ugcList"),
+      tokenBadge: document.getElementById("tokenBadge"),
+      settingsModal: document.getElementById("settingsModal"),
+      ghToken: document.getElementById("ghToken"),
+      browserGeminiKey: document.getElementById("browserGeminiKey"),
       ugcFileInput: document.getElementById("ugcFileInput"),
       uploadUgcBtn: document.getElementById("uploadUgcBtn"),
       ugcUploadStatus: document.getElementById("ugcUploadStatus"),
-      imageMotion: document.getElementById("imageMotion"),
-      concatMode: document.getElementById("concatMode"),
+      ugcAssetList: document.getElementById("ugcAssetList"),
     };
 
-    let sourceMode = "hf_ai_video";
+    let currentAspect = "9:16";
+    let currentWorkflow = "flow_ai";
+    let ugcFiles = [];
     let pollTimer = null;
+    let previewTimer = null;
+    let activePreviewIdx = 0;
 
-    els.token.value = localStorage.getItem("crs_gh_token") || "";
-    els.token.addEventListener("input", () => {
-      const val = els.token.value.trim();
-      if (val) localStorage.setItem("crs_gh_token", val);
-      else localStorage.removeItem("crs_gh_token");
-    });
+    let scenes = [
+      {
+        id: 1,
+        narration: "A lone astronaut steps onto glowing red Mars sand as twin moons rise.",
+        visual_prompt: "Wide cinematic shot of a lone astronaut in a white spacesuit stepping onto red Martian sand dunes under a twilight sky with two glowing moons, dust swirling around boots, photorealistic, 35mm film grain",
+        stock_query: "astronaut mars red desert",
+        duration_mode: "auto_voice",
+        duration_sec: 4.5,
+        camera_motion: "zoom_in",
+        transition: "fade",
+        visual_source: "ai_keyframe_i2v",
+        ugc_asset: "",
+        seed: 42101,
+      },
+      {
+        id: 2,
+        narration: "Ahead, an ancient obsidian temple hums with blue energy.",
+        visual_prompt: "Tracking shot approaching a towering black obsidian alien temple half-buried in Mars canyon rocks, pulsing cyan bioluminescent runes carved into the doorway, dramatic atmospheric mist",
+        stock_query: "ancient glowing temple canyon",
+        duration_mode: "auto_voice",
+        duration_sec: 4.0,
+        camera_motion: "pan_right",
+        transition: "dissolve",
+        visual_source: "ai_keyframe_i2v",
+        ugc_asset: "",
+        seed: 42132,
+      },
+    ];
 
-    const PRESETS = {
-      viral_pop: { pos: "two_thirds_bottom", size: 72, stroke: 2.5, bg: false, color: "#FFFFFF" },
-      pill_box: { pos: "two_thirds_bottom", size: 58, stroke: 1.0, bg: true, color: "#FFFFFF" },
-      clean_sentence: { pos: "bottom", size: 56, stroke: 1.8, bg: false, color: "#FFFFFF" },
+    const TEMPLATES = {
+      scifi: {
+        lang: "en",
+        voiceover: true,
+        locked: true,
+        source: "ai_keyframe_i2v",
+        scenes: [
+          {
+            narration: "A lone astronaut steps onto glowing red Mars sand as twin moons rise.",
+            visual_prompt: "Wide cinematic shot of a lone astronaut stepping onto red Martian sand dunes under a twilight sky with two moons, dust swirling around boots, photorealistic",
+            stock_query: "astronaut mars desert",
+            camera_motion: "zoom_in",
+            duration_mode: "auto_voice",
+            duration_sec: 4.5,
+          },
+          {
+            narration: "Ahead, an ancient obsidian temple hums with blue energy.",
+            visual_prompt: "Tracking shot approaching a towering black obsidian temple half-buried in Mars canyon rocks, pulsing cyan runes on the doorway, atmospheric mist",
+            stock_query: "glowing temple mist",
+            camera_motion: "pan_right",
+            duration_mode: "auto_voice",
+            duration_sec: 4.0,
+          },
+        ],
+      },
+      product: {
+        lang: "en",
+        voiceover: true,
+        locked: true,
+        source: "ai_keyframe_i2v",
+        scenes: [
+          {
+            narration: "Meet the precision titanium smartwatch built for extreme endurance.",
+            visual_prompt: "Macro studio shot of a sleek brushed titanium smartwatch resting on dark wet basalt rock with subtle water droplets, dramatic rim lighting",
+            stock_query: "luxury smartwatch macro",
+            camera_motion: "zoom_in",
+            duration_mode: "strict",
+            duration_sec: 4.0,
+          },
+          {
+            narration: "Zero distractions, fourteen-day battery, and crystal sapphire glass.",
+            visual_prompt: "Close-up of a runner checking a glowing titanium smartwatch on a misty mountain ridge at sunrise, crisp athletic realism",
+            stock_query: "runner smartwatch mountain sunrise",
+            camera_motion: "pan_left",
+            duration_mode: "strict",
+            duration_sec: 4.0,
+          },
+        ],
+      },
+      hindi: {
+        lang: "hi",
+        voiceover: true,
+        locked: true,
+        source: "ai_keyframe_i2v",
+        scenes: [
+          {
+            narration: "अंतरिक्ष पूरी तरह शांत है, क्योंकि वहां हवा नहीं होती।",
+            visual_prompt: "Deep outer space view of glowing Earth horizon with silent floating starfield and faint blue atmosphere, ultra realistic NASA cinema photography",
+            stock_query: "earth from space stars",
+            camera_motion: "zoom_in",
+            duration_mode: "auto_voice",
+            duration_sec: 4.5,
+          },
+          {
+            narration: "बिना हवा के, ध्वनि की तरंगें कभी आगे नहीं बढ़ सकतीं।",
+            visual_prompt: "Two astronauts floating peacefully outside a sunlit space station above Earth, helmet visors reflecting blue planet, cinematic stillness",
+            stock_query: "astronaut spacewalk earth",
+            camera_motion: "zoom_out",
+            duration_mode: "auto_voice",
+            duration_sec: 4.5,
+          },
+        ],
+      },
+      silent: {
+        lang: "en",
+        voiceover: false,
+        locked: true,
+        source: "ai_keyframe_i2v",
+        scenes: [
+          {
+            narration: "",
+            visual_prompt: "Slow-motion close-up of rain falling on neon-lit Tokyo cobblestone street at night, glowing pink and cyan reflections in puddles, 50mm f1.4",
+            stock_query: "tokyo rain neon night",
+            camera_motion: "pan_right",
+            duration_mode: "strict",
+            duration_sec: 5.0,
+          },
+          {
+            narration: "",
+            visual_prompt: "Steam rising from a ceramic matcha cup on a warm wooden cafe counter by a rainy window, soft morning bokeh",
+            stock_query: "steam tea cup rainy window",
+            camera_motion: "zoom_in",
+            duration_mode: "strict",
+            duration_sec: 5.0,
+          },
+        ],
+      },
     };
 
-    document.querySelectorAll(".tab").forEach((btn) => {
+    // Restore saved keys
+    els.ghToken.value = localStorage.getItem("crs_gh_token") || "";
+    els.browserGeminiKey.value = localStorage.getItem("crs_gemini_key") || "";
+    function updateTokenBadge() {
+      const hasTok = Boolean(els.ghToken.value.trim());
+      els.tokenBadge.textContent = hasTok ? "Token: Connected" : "Token: Not Set";
+      els.tokenBadge.className = hasTok ? "pill ok" : "pill";
+    }
+    els.ghToken.addEventListener("input", () => {
+      const v = els.ghToken.value.trim();
+      if (v) localStorage.setItem("crs_gh_token", v);
+      else localStorage.removeItem("crs_gh_token");
+      updateTokenBadge();
+    });
+    els.browserGeminiKey.addEventListener("input", () => {
+      const v = els.browserGeminiKey.value.trim();
+      if (v) localStorage.setItem("crs_gemini_key", v);
+      else localStorage.removeItem("crs_gemini_key");
+    });
+    updateTokenBadge();
+
+    // Modal controls
+    document.getElementById("openSettingsBtn").addEventListener("click", () => els.settingsModal.classList.remove("hidden"));
+    document.getElementById("quickTokenBtn").addEventListener("click", () => els.settingsModal.classList.remove("hidden"));
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => els.settingsModal.classList.add("hidden"));
+
+    // Aspect ratio switch
+    els.aspectSwitch.querySelectorAll(".aspect-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        els.aspectSwitch.querySelectorAll(".aspect-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        sourceMode = btn.dataset.mode;
-        els.hfBox.classList.toggle("hidden", sourceMode !== "hf_ai_video");
-        els.ugcBox.classList.toggle("hidden", sourceMode !== "ugc");
-        loadUgcFiles();
-        updatePreview();
+        currentAspect = btn.dataset.aspect;
+        updateStageStyle();
       });
     });
 
-    els.style.addEventListener("change", () => {
-      const p = PRESETS[els.style.value];
-      if (!p) return;
-      els.position.value = p.pos;
-      els.fontSize.value = p.size;
-      els.strokeWidth.value = p.stroke;
-      els.bgPill.checked = p.bg;
-      els.textColor.value = p.color;
-      updatePreview();
+    // Workflow mode switch
+    const MODE_HINTS = {
+      flow_ai: 'Generates prompt-exact keyframes via <strong>FLUX.1-schnell</strong> and animates them with <strong>Wan 2.2 I2V</strong> — zero random clips.',
+      vids_storyboard: 'Google Vids-style locked narration storyboard: pairs your word-for-word script with exact stock or AI visuals.',
+      ugc_studio: 'Animates your uploaded product/character photos from <code>assets/ugc/</code> with Wan 2.2 I2V &amp; exact script timing.',
+    };
+    els.modeTabs.querySelectorAll(".mode-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        els.modeTabs.querySelectorAll(".mode-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        currentWorkflow = tab.dataset.workflow;
+        els.modeHint.innerHTML = MODE_HINTS[currentWorkflow];
+        if (currentWorkflow === "flow_ai") els.defaultVisualSource.value = "ai_keyframe_i2v";
+        else if (currentWorkflow === "vids_storyboard") els.defaultVisualSource.value = "stock_exact";
+        else if (currentWorkflow === "ugc_studio") els.defaultVisualSource.value = "ugc_asset";
+        scenes.forEach((s) => { s.visual_source = els.defaultVisualSource.value; });
+        renderScenes();
+      });
     });
 
-    els.language.addEventListener("change", () => {
-      if (els.voice.value && !els.voice.value.startsWith(`${els.language.value}-`)) {
-        els.voice.value = "";
+    // Templates
+    document.querySelectorAll(".tpl-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const t = TEMPLATES[chip.dataset.tpl];
+        if (!t) return;
+        els.videoLanguage.value = t.lang;
+        els.voiceoverEnabled.checked = t.voiceover;
+        els.scriptLocked.checked = t.locked;
+        els.defaultVisualSource.value = t.source;
+        scenes = t.scenes.map((sc, i) => ({
+          id: i + 1,
+          narration: sc.narration,
+          visual_prompt: sc.visual_prompt,
+          stock_query: sc.stock_query,
+          duration_mode: sc.duration_mode,
+          duration_sec: sc.duration_sec,
+          camera_motion: sc.camera_motion,
+          transition: els.videoTransition.value,
+          visual_source: t.source,
+          ugc_asset: "",
+          seed: 42100 + i * 31,
+        }));
+        els.masterPrompt.value = scenes.map((s) => s.narration || s.visual_prompt).join("\n---\n");
+        renderScenes();
+      });
+    });
+
+    function estimateSpeechSec(text) {
+      const words = (text || "").trim().split(/\s+/).filter(Boolean).length;
+      if (!words) return 0;
+      const rate = Number(els.voiceRate.value) || 1.05;
+      const pause = Number(els.pauseAfterSec.value) || 0.15;
+      // ~2.45 words/sec baseline at 1.0x
+      return Math.max(1.2, (words / (2.45 * rate)) + pause);
+    }
+
+    function getSceneEffectiveDuration(sc) {
+      if (!els.voiceoverEnabled.checked || !sc.narration.trim()) {
+        return Number(sc.duration_sec) || 4.0;
       }
-      updatePreview();
+      if (sc.duration_mode === "strict") {
+        return Number(sc.duration_sec) || 4.0;
+      }
+      return Number(estimateSpeechSec(sc.narration).toFixed(1));
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[c]);
+    }
+
+    function renderScenes() {
+      const voiceOn = els.voiceoverEnabled.checked;
+      const assetOpts = `<option value="">Select uploaded file...</option>` +
+        ugcFiles.map((f) => `<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)}</option>`).join("");
+
+      els.sceneList.innerHTML = scenes.map((sc, idx) => {
+        const effDur = getSceneEffectiveDuration(sc);
+        const words = (sc.narration || "").trim().split(/\s+/).filter(Boolean).length;
+        return `
+          <div class="scene-card ${idx === activePreviewIdx ? "active-preview" : ""}" data-idx="${idx}">
+            <div class="scene-head">
+              <div class="scene-num">
+                <span>Scene ${idx + 1}</span>
+                <span class="scene-badge">${sc.duration_mode === "strict" || !voiceOn ? "STRICT" : "AUTO-VOICE"} • ${effDur.toFixed(1)}s</span>
+                ${voiceOn ? `<span class="hint">${words} words</span>` : `<span class="hint">Silent visual</span>`}
+              </div>
+              <div class="scene-controls">
+                <button type="button" class="icon-btn" onclick="previewSingleScene(${idx})">▶</button>
+                <button type="button" class="icon-btn" onclick="moveScene(${idx}, -1)">↑</button>
+                <button type="button" class="icon-btn" onclick="moveScene(${idx}, 1)">↓</button>
+                <button type="button" class="icon-btn" onclick="dupScene(${idx})">Dup</button>
+                <button type="button" class="icon-btn del" onclick="delScene(${idx})">✕</button>
+              </div>
+            </div>
+
+            ${voiceOn ? `
+              <div style="margin-bottom:8px;">
+                <label>
+                  <span>Exact Narration (Spoken Word-for-Word)</span>
+                  <span class="val">~${estimateSpeechSec(sc.narration).toFixed(1)}s spoken</span>
+                </label>
+                <textarea rows="2" oninput="updateSceneField(${idx}, 'narration', this.value)" placeholder="Exact words the AI voice will speak in Scene ${idx + 1}...">${escapeHtml(sc.narration)}</textarea>
+              </div>
+            ` : ""}
+
+            <div style="margin-bottom:8px;">
+              <label>
+                <span>Exact Visual Prompt (What Camera Shows)</span>
+                <button type="button" class="icon-btn" style="padding:1px 7px;font-size:10.5px;" onclick="copyNarrationToVisual(${idx})">Copy from script</button>
+              </label>
+              <textarea rows="2" oninput="updateSceneField(${idx}, 'visual_prompt', this.value)" placeholder="Exact subject, action, lighting, and camera angle for this scene...">${escapeHtml(sc.visual_prompt)}</textarea>
+            </div>
+
+            <div class="grid-4" style="margin-bottom:6px;">
+              <div>
+                <label>Visual Source</label>
+                <select onchange="updateSceneField(${idx}, 'visual_source', this.value, true)">
+                  <option value="ai_keyframe_i2v" ${sc.visual_source === "ai_keyframe_i2v" ? "selected" : ""}>AI Keyframe + Wan 2.2</option>
+                  <option value="ai_keyframe_motion" ${sc.visual_source === "ai_keyframe_motion" ? "selected" : ""}>AI Keyframe Motion</option>
+                  <option value="ai_direct_t2v" ${sc.visual_source === "ai_direct_t2v" ? "selected" : ""}>Direct AI Video</option>
+                  <option value="stock_exact" ${sc.visual_source === "stock_exact" ? "selected" : ""}>Exact Stock Clip</option>
+                  <option value="ugc_asset" ${sc.visual_source === "ugc_asset" ? "selected" : ""}>UGC Upload</option>
+                </select>
+              </div>
+              <div>
+                <label>Timing Mode</label>
+                <select onchange="updateSceneField(${idx}, 'duration_mode', this.value, true)">
+                  <option value="auto_voice" ${sc.duration_mode === "auto_voice" ? "selected" : ""}>Auto-Fit Voice</option>
+                  <option value="strict" ${sc.duration_mode === "strict" ? "selected" : ""}>Strict Seconds</option>
+                </select>
+              </div>
+              <div>
+                <label>Strict Duration (s)</label>
+                <input type="number" min="1" max="30" step="0.5" value="${sc.duration_sec}" ${sc.duration_mode !== "strict" && voiceOn ? "disabled" : ""} oninput="updateSceneField(${idx}, 'duration_sec', Number(this.value))" />
+              </div>
+              <div>
+                <label>Camera Motion</label>
+                <select onchange="updateSceneField(${idx}, 'camera_motion', this.value)">
+                  <option value="zoom_in" ${sc.camera_motion === "zoom_in" ? "selected" : ""}>Zoom In</option>
+                  <option value="zoom_out" ${sc.camera_motion === "zoom_out" ? "selected" : ""}>Zoom Out</option>
+                  <option value="pan_left" ${sc.camera_motion === "pan_left" ? "selected" : ""}>Pan Left</option>
+                  <option value="pan_right" ${sc.camera_motion === "pan_right" ? "selected" : ""}>Pan Right</option>
+                  <option value="static" ${sc.camera_motion === "static" ? "selected" : ""}>Static</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div>
+                <label>Stock Keywords (if Stock)</label>
+                <input type="text" value="${escapeHtml(sc.stock_query || "")}" oninput="updateSceneField(${idx}, 'stock_query', this.value)" placeholder="2-4 exact search words" />
+              </div>
+              <div>
+                <label>UGC Asset (if UGC)</label>
+                <select onchange="updateSceneField(${idx}, 'ugc_asset', this.value)" ${sc.visual_source !== "ugc_asset" ? "disabled" : ""}>
+                  ${assetOpts.replace(`value="${escapeHtml(sc.ugc_asset)}"`, `value="${escapeHtml(sc.ugc_asset)}" selected`)}
+                </select>
+              </div>
+              <div>
+                <label>Seed Lock <button type="button" class="icon-btn" style="padding:0 6px;font-size:10px;" onclick="rerollSeed(${idx})">🎲</button></label>
+                <input type="number" value="${sc.seed}" oninput="updateSceneField(${idx}, 'seed', Number(this.value))" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      renderTimeline();
+      updateStageStyle();
+    }
+
+    function renderTimeline() {
+      const durations = scenes.map(getSceneEffectiveDuration);
+      const total = durations.reduce((a, b) => a + b, 0);
+      els.timelineTotalLabel.textContent = `${total.toFixed(1)}s total`;
+      els.projectStats.textContent = `${scenes.length} Scene${scenes.length === 1 ? "" : "s"} • ~${total.toFixed(1)}s Exact`;
+
+      els.timelineTrack.innerHTML = scenes.map((sc, idx) => {
+        const d = durations[idx];
+        const flex = Math.max(1, d);
+        return `
+          <div class="tl-block ${idx === activePreviewIdx ? "playing" : ""}" style="flex:${flex};" onclick="previewSingleScene(${idx})">
+            <span>S${idx + 1}</span>
+            <span>${d.toFixed(1)}s</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.updateSceneField = (idx, key, val, rerender = false) => {
+      if (!scenes[idx]) return;
+      scenes[idx][key] = val;
+      if (rerender) renderScenes();
+      else {
+        renderTimeline();
+        if (idx === activePreviewIdx) updateStageContent(idx);
+      }
+    };
+    window.copyNarrationToVisual = (idx) => {
+      if (!scenes[idx]) return;
+      scenes[idx].visual_prompt = scenes[idx].narration;
+      renderScenes();
+    };
+    window.rerollSeed = (idx) => {
+      if (!scenes[idx]) return;
+      scenes[idx].seed = Math.floor(10000 + Math.random() * 899999);
+      renderScenes();
+    };
+    window.moveScene = (idx, dir) => {
+      const target = idx + dir;
+      if (target < 0 || target >= scenes.length) return;
+      [scenes[idx], scenes[target]] = [scenes[target], scenes[idx]];
+      activePreviewIdx = target;
+      renderScenes();
+    };
+    window.dupScene = (idx) => {
+      const copy = { ...scenes[idx], id: Date.now(), seed: scenes[idx].seed + 17 };
+      scenes.splice(idx + 1, 0, copy);
+      renderScenes();
+    };
+    window.delScene = (idx) => {
+      if (scenes.length <= 1) return;
+      scenes.splice(idx, 1);
+      activePreviewIdx = Math.min(activePreviewIdx, scenes.length - 1);
+      renderScenes();
+    };
+    window.previewSingleScene = (idx) => {
+      stopPreview();
+      activePreviewIdx = idx;
+      renderScenes();
+      updateStageContent(idx);
+    };
+
+    els.addSceneBtn.addEventListener("click", () => {
+      scenes.push({
+        id: Date.now(),
+        narration: "",
+        visual_prompt: "",
+        stock_query: "",
+        duration_mode: els.voiceoverEnabled.checked ? "auto_voice" : "strict",
+        duration_sec: Number(els.defaultDuration.value) || 4.0,
+        camera_motion: "zoom_in",
+        transition: els.videoTransition.value,
+        visual_source: els.defaultVisualSource.value,
+        ugc_asset: "",
+        seed: Math.floor(10000 + Math.random() * 899999),
+      });
+      activePreviewIdx = scenes.length - 1;
+      renderScenes();
+    });
+
+    // Smart / Gemini Storyboard Builder
+    function splitTextLocally(text) {
+      const raw = text.trim();
+      if (!raw) return [];
+      if (raw.includes("---")) {
+        return raw.split(/\n?---+\n?/).map((s) => s.trim()).filter(Boolean);
+      }
+      const lines = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (lines.length > 1) return lines;
+      const sentences = raw.split(/(?<=[.!?।])\s+/).map((s) => s.trim()).filter(Boolean);
+      return sentences.length ? sentences : [raw];
+    }
+
+    async function callBrowserGemini(promptText, key) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+        }),
+      });
+      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+      const data = await res.json();
+      return JSON.parse(data.candidates[0].content.parts[0].text);
+    }
+
+    els.buildScenesBtn.addEventListener("click", async () => {
+      const raw = els.masterPrompt.value.trim();
+      if (!raw) {
+        els.directorStatus.textContent = "Enter a prompt or script first.";
+        return;
+      }
+      const locked = els.scriptLocked.checked;
+      const voiceOn = els.voiceoverEnabled.checked;
+      const vsrc = els.defaultVisualSource.value;
+      const defDur = Number(els.defaultDuration.value) || 4.0;
+      const targetN = Number(els.targetSceneCount.value) || 4;
+      const gemKey = els.browserGeminiKey.value.trim();
+
+      els.buildScenesBtn.disabled = true;
+      els.directorStatus.textContent = gemKey ? "Directing exact scenes with Gemini..." : "Splitting into exact scene cards...";
+
+      try {
+        let built = null;
+        if (gemKey) {
+          if (locked) {
+            const parts = splitTextLocally(raw);
+            const prompt = `You are a literal film director. NEVER alter narration. For each narration line, return a concrete English visual_prompt depicting the exact physical subject/action/setting (no text/watermarks) and 2-4 English stock_query words. Input: ${JSON.stringify(parts)}. Return JSON array: [{"visual_prompt":"...","stock_query":"...","camera_motion":"zoom_in"}]`;
+            const visuals = await callBrowserGemini(prompt, gemKey);
+            built = parts.map((p, i) => ({
+              narration: voiceOn ? p : "",
+              visual_prompt: (visuals[i] && visuals[i].visual_prompt) || p,
+              stock_query: (visuals[i] && visuals[i].stock_query) || "",
+              camera_motion: (visuals[i] && visuals[i].camera_motion) || "zoom_in",
+              duration_mode: voiceOn ? "auto_voice" : "strict",
+              duration_sec: defDur,
+            }));
+          } else {
+            const langLabel = els.videoLanguage.value === "hi" ? "Hindi (Devanagari)" : "English";
+            const prompt = `Break this prompt literally into ${targetN} sequential scenes without unrelated ideas. ${voiceOn ? `Write natural spoken narration in ${langLabel}.` : "Set narration to empty string."} visual_prompt must be concrete English matching the scene 1:1. Prompt: ${raw}. Return JSON array: [{"narration":"...","visual_prompt":"...","stock_query":"...","camera_motion":"zoom_in","duration_sec":4.0}]`;
+            built = await callBrowserGemini(prompt, gemKey);
+          }
+        } else {
+          const parts = splitTextLocally(raw);
+          built = parts.map((p) => ({
+            narration: voiceOn ? p : "",
+            visual_prompt: voiceOn ? "" : p,
+            stock_query: "",
+            camera_motion: "zoom_in",
+            duration_mode: voiceOn ? "auto_voice" : "strict",
+            duration_sec: defDur,
+          }));
+        }
+
+        if (Array.isArray(built) && built.length) {
+          scenes = built.map((item, i) => ({
+            id: Date.now() + i,
+            narration: voiceOn ? String(item.narration || "").trim() : "",
+            visual_prompt: String(item.visual_prompt || "").trim(),
+            stock_query: String(item.stock_query || "").trim(),
+            duration_mode: item.duration_mode === "strict" || !voiceOn ? "strict" : "auto_voice",
+            duration_sec: Number(item.duration_sec) || defDur,
+            camera_motion: item.camera_motion || "zoom_in",
+            transition: els.videoTransition.value,
+            visual_source: vsrc,
+            ugc_asset: "",
+            seed: 42100 + i * 31,
+          }));
+          activePreviewIdx = 0;
+          renderScenes();
+          els.directorStatus.textContent = gemKey
+            ? `Built ${scenes.length} scene(s) with exact visual prompts.`
+            : `Split into ${scenes.length} scene(s). Tip: Cloud Gemini will auto-fill blank visual prompts while keeping locked narration word-for-word!`;
+        }
+      } catch (err) {
+        els.directorStatus.textContent = `Fallback split used (${err.message}).`;
+      } finally {
+        els.buildScenesBtn.disabled = false;
+      }
+    });
+
+    // Live Stage Preview Styling & Playback
+    function updateStageStyle() {
+      els.targetSceneCountVal.textContent = els.targetSceneCount.value;
+      els.defaultDurationVal.textContent = `${Number(els.defaultDuration.value).toFixed(1)}s`;
+      els.voiceRateVal.textContent = `${Number(els.voiceRate.value).toFixed(2)}x`;
+      els.pauseAfterSecVal.textContent = `${Number(els.pauseAfterSec.value).toFixed(2)}s`;
+      els.bgmVolumeVal.textContent = Number(els.bgmVolume.value).toFixed(2);
+      els.fontSizeVal.textContent = `${els.fontSize.value}px`;
+      els.strokeWidthVal.textContent = els.strokeWidth.value;
+      els.captionControls.classList.toggle("hidden", !els.subtitleEnabled.checked);
+
+      els.stageFrame.className = "stage-frame" +
+        (currentAspect === "16:9" ? " ratio-16-9" : currentAspect === "1:1" ? " ratio-1-1" : "");
+
+      els.stageCaption.classList.toggle("hidden", !els.subtitleEnabled.checked);
+      const posMap = {
+        top: { top: "16%", bottom: "auto", transform: "none" },
+        center: { top: "52%", bottom: "auto", transform: "translateY(-50%)" },
+        two_thirds_bottom: { top: "auto", bottom: "20%", transform: "none" },
+        bottom: { top: "auto", bottom: "8%", transform: "none" },
+      };
+      const pos = posMap[els.subtitlePosition.value] || posMap.two_thirds_bottom;
+      els.stageCaption.style.top = pos.top;
+      els.stageCaption.style.bottom = pos.bottom;
+      els.stageCaption.style.transform = pos.transform;
+
+      const scale = currentAspect === "16:9" ? 0.32 : 0.28;
+      els.stageCaptionText.style.fontSize = `${Math.round(Number(els.fontSize.value) * scale)}px`;
+      els.stageCaptionText.style.color = els.textColor.value;
+      els.stageCaptionText.style.background = (els.bgPill.checked || els.subtitleStyle.value === "pill_box")
+        ? "rgba(0,0,0,0.75)"
+        : "transparent";
+      const sw = Number(els.strokeWidth.value);
+      els.stageCaptionText.style.textShadow = sw > 0
+        ? `0 0 ${Math.max(2, sw * 2)}px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.85)`
+        : "none";
+
+      updateStageContent(activePreviewIdx);
+    }
+
+    function updateStageContent(idx, activeWordIndex = -1) {
+      const sc = scenes[idx] || scenes[0];
+      if (!sc) return;
+      els.stageSceneBadge.textContent = `Scene ${idx + 1} / ${scenes.length}`;
+      els.stageVisualDesc.textContent = sc.visual_prompt
+        ? `🎥 ${sc.visual_prompt}`
+        : `🎥 Visual auto-directed from narration`;
+
+      const words = (sc.narration || "").trim().split(/\s+/).filter(Boolean);
+      if (!words.length) {
+        els.stageCaptionText.textContent = "(Silent cinematic scene)";
+        return;
+      }
+      if (els.subtitleStyle.value === "viral_pop") {
+        const w = words[Math.max(0, activeWordIndex % words.length)] || words[0];
+        els.stageCaptionText.textContent = w;
+      } else if (els.subtitleStyle.value === "karaoke_highlight" || els.subtitleStyle.value === "flow_cinematic") {
+        const chunkStart = activeWordIndex >= 0 ? Math.floor(activeWordIndex / 4) * 4 : 0;
+        const slice = words.slice(chunkStart, chunkStart + 4);
+        els.stageCaptionText.innerHTML = slice.map((w, i) => {
+          const globalIdx = chunkStart + i;
+          if (globalIdx === activeWordIndex) {
+            return `<span style="color:${els.accentColor.value};">${escapeHtml(w)}</span>`;
+          }
+          return escapeHtml(w);
+        }).join(" ");
+      } else {
+        els.stageCaptionText.textContent = words.slice(0, 6).join(" ");
+      }
+    }
+
+    function stopPreview() {
+      if (previewTimer) clearInterval(previewTimer);
+      previewTimer = null;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      els.stageProgressBar.style.width = "0%";
+      els.stageTimeBadge.textContent = "00:00.0";
+    }
+
+    els.stopPreviewBtn.addEventListener("click", stopPreview);
+
+    els.playPreviewBtn.addEventListener("click", () => {
+      stopPreview();
+      const durations = scenes.map(getSceneEffectiveDuration);
+      const total = durations.reduce((a, b) => a + b, 0);
+      if (!total) return;
+
+      const startMs = Date.now();
+      let lastSpokenScene = -1;
+
+      previewTimer = setInterval(() => {
+        const elapsed = (Date.now() - startMs) / 1000;
+        if (elapsed >= total) {
+          stopPreview();
+          activePreviewIdx = 0;
+          renderScenes();
+          return;
+        }
+        els.stageProgressBar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
+        els.stageTimeBadge.textContent = `00:${elapsed.toFixed(1).padStart(4, "0")}`;
+
+        let acc = 0;
+        let curIdx = 0;
+        let localElapsed = 0;
+        for (let i = 0; i < scenes.length; i++) {
+          if (elapsed < acc + durations[i]) {
+            curIdx = i;
+            localElapsed = elapsed - acc;
+            break;
+          }
+          acc += durations[i];
+        }
+
+        if (curIdx !== activePreviewIdx) {
+          activePreviewIdx = curIdx;
+          renderScenes();
+        }
+
+        const sc = scenes[curIdx];
+        const words = (sc.narration || "").trim().split(/\s+/).filter(Boolean);
+        const wordIdx = words.length ? Math.min(words.length - 1, Math.floor((localElapsed / Math.max(0.4, durations[curIdx])) * words.length)) : -1;
+        updateStageContent(curIdx, wordIdx);
+
+        if (curIdx !== lastSpokenScene) {
+          lastSpokenScene = curIdx;
+          if (els.voiceoverEnabled.checked && sc.narration.trim() && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            const utt = new SpeechSynthesisUtterance(sc.narration);
+            utt.lang = els.videoLanguage.value === "hi" ? "hi-IN" : "en-US";
+            utt.rate = Number(els.voiceRate.value) || 1.05;
+            window.speechSynthesis.speak(utt);
+          }
+        }
+      }, 90);
     });
 
     [
-      els.language, els.aspect, els.ccEnabled, els.style, els.position,
-      els.textColor, els.fontSize, els.strokeWidth, els.bgPill,
-      els.transition, els.clipDuration, els.voiceRate, els.bgmEnabled,
-      els.bgmVolume, els.hfDuration, els.hfNumClips,
-    ].forEach((el) => el.addEventListener("input", updatePreview));
+      els.targetSceneCount, els.defaultDuration, els.voiceRate, els.pauseAfterSec,
+      els.bgmVolume, els.subtitleEnabled, els.subtitleStyle, els.subtitlePosition,
+      els.textColor, els.accentColor, els.fontSize, els.strokeWidth, els.bgPill,
+      els.voiceoverEnabled, els.videoLanguage,
+    ].forEach((el) => el.addEventListener("input", () => {
+      if (el === els.voiceoverEnabled) renderScenes();
+      else updateStageStyle();
+    }));
 
-    function updatePreview() {
-      const perClip = Number(els.hfDuration.value);
-      const numClips = Number(els.hfNumClips.value);
-      els.hfDurationVal.textContent = `${perClip}s`;
-      els.hfNumClipsVal.textContent = `${numClips} (${numClips * perClip}s)`;
-      els.fontSizeVal.textContent = `${els.fontSize.value}px`;
-      els.strokeWidthVal.textContent = els.strokeWidth.value;
-      els.clipDurationVal.textContent = `${els.clipDuration.value}s`;
-      els.voiceRateVal.textContent = `${Number(els.voiceRate.value).toFixed(2)}x`;
-      els.bgmVolumeVal.textContent = Number(els.bgmVolume.value).toFixed(2);
-      els.bgmVolWrap.classList.toggle("hidden", !els.bgmEnabled.checked);
-      els.ccControls.classList.toggle("hidden", !els.ccEnabled.checked);
+    els.masterPrompt.addEventListener("input", () => {
+      const words = els.masterPrompt.value.trim().split(/\s+/).filter(Boolean).length;
+      els.masterWordCount.textContent = `${words} words`;
+    });
 
-      const aspect = els.aspect.value;
-      els.aspectLabel.textContent = aspect;
-      els.phoneFrame.className = "phone-frame" + (aspect === "16:9" ? " ratio-16-9" : aspect === "1:1" ? " ratio-1-1" : "");
-
-      const isHindi = els.language.value === "hi";
-      els.previewText.textContent = isHindi ? "अंतरिक्ष पूरी तरह शांत है" : (els.style.value === "viral_pop" ? "SILENT" : "Space is completely silent");
-
-      const ccOn = els.ccEnabled.checked;
-      els.previewTag.textContent = ccOn
-        ? `CC ON • ${els.style.value} • ${els.transition.value}`
-        : `CC OFF • Clean Video • ${els.transition.value}`;
-
-      els.previewCaption.classList.toggle("hidden", !ccOn);
-      if (!ccOn) return;
-
-      els.previewCaption.classList.toggle("pop-anim", els.style.value === "viral_pop");
-      const posMap = {
-        top: { top: "14%", bottom: "auto", transform: "none" },
-        center: { top: "50%", bottom: "auto", transform: "translateY(-50%)" },
-        two_thirds_bottom: { top: "auto", bottom: "22%", transform: "none" },
-        bottom: { top: "auto", bottom: "9%", transform: "none" },
-      };
-      const pos = posMap[els.position.value] || posMap.two_thirds_bottom;
-      els.previewCaption.style.top = pos.top;
-      els.previewCaption.style.bottom = pos.bottom;
-      els.previewCaption.style.transform = pos.transform;
-
-      const scale = aspect === "16:9" ? 0.34 : 0.31;
-      els.previewText.style.fontSize = `${Math.round(Number(els.fontSize.value) * scale)}px`;
-      els.previewText.style.color = els.textColor.value;
-      els.previewText.style.background = els.bgPill.checked ? "rgba(0,0,0,0.72)" : "transparent";
-      const sw = Number(els.strokeWidth.value);
-      els.previewText.style.textShadow = sw > 0
-        ? `0 0 ${Math.max(2, sw * 2)}px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.85)`
-        : "none";
-    }
-
+    // Build GitHub Actions workflow payload
     function buildPayload() {
-      const selectedUgc = Array.from(document.querySelectorAll(".ugc-check:checked")).map((c) => c.value);
-      const promptText = els.prompt.value.trim();
+      const voiceOn = els.voiceoverEnabled.checked;
+      const cleanScenes = scenes.map((sc, i) => ({
+        index: i + 1,
+        narration: voiceOn ? sc.narration.trim() : "",
+        visual_prompt: sc.visual_prompt.trim(),
+        stock_query: (sc.stock_query || "").trim(),
+        duration_mode: voiceOn ? sc.duration_mode : "strict",
+        duration_sec: Number(sc.duration_sec) || 4.0,
+        camera_motion: sc.camera_motion || "zoom_in",
+        transition: els.videoTransition.value,
+        visual_source: sc.visual_source || els.defaultVisualSource.value,
+        ugc_asset: sc.ugc_asset || "",
+        seed: Number(sc.seed) || (42100 + i * 31),
+      }));
+
+      const summaryTopic = els.masterPrompt.value.trim() ||
+        cleanScenes.map((s) => s.narration || s.visual_prompt).filter(Boolean).join(" | ").slice(0, 220) ||
+        "FlowStudio Video";
+
       const extra = {
-        generation_mode: sourceMode,
-        hf_duration: Number(els.hfDuration.value),
-        hf_num_clips: Number(els.hfNumClips.value),
-        hf_input_image: sourceMode === "hf_ai_video" ? els.hfInputImage.value : "",
-        hf_add_voiceover: sourceMode === "hf_ai_video" ? els.hfAddVoiceover.checked : false,
-        video_script: "",
-        video_script_prompt: "",
-        video_terms: "",
-        image_motion: els.imageMotion.value,
-        video_concat_mode: sourceMode === "ugc" ? els.concatMode.value : "random",
-        video_clip_duration: Number(els.clipDuration.value),
-        subtitle_position: els.position.value,
+        generation_mode: "flow_studio",
+        script_locked: els.scriptLocked.checked,
+        voiceover_enabled: voiceOn,
+        visual_source: els.defaultVisualSource.value,
+        default_scene_duration: Number(els.defaultDuration.value),
+        pause_after_sec: Number(els.pauseAfterSec.value),
+        strict_timing_fit: els.strictTimingFit.value,
+        voice_rate: Number(els.voiceRate.value),
+        video_transition: els.videoTransition.value,
+        transition_duration: els.videoTransition.value === "none" ? 0 : 0.30,
+        subtitle_style: els.subtitleStyle.value,
+        subtitle_position: els.subtitlePosition.value,
         font_size: Number(els.fontSize.value),
         text_fore_color: els.textColor.value,
+        accent_color: els.accentColor.value,
+        stroke_color: "#000000",
         stroke_width: Number(els.strokeWidth.value),
         subtitle_background_enabled: els.bgPill.checked,
         subtitle_background_color: "#000000",
-        rounded_subtitle_background: els.bgPill.checked,
+        bgm_enabled: els.bgmEnabled.checked,
         bgm_volume: Number(els.bgmVolume.value),
-        match_materials_to_script: els.matchMaterials.checked,
-        use_ugc: sourceMode === "ugc",
-        ugc_files: selectedUgc,
-        stop_at: els.stopAt.value,
+        storyboard: cleanScenes,
       };
+
       return {
         ref: "main",
         inputs: {
-          video_topic: promptText,
-          video_language: els.language.value,
-          voice_name: els.voice.value,
-          video_aspect: els.aspect.value,
-          subtitle_enabled: String(els.ccEnabled.checked),
-          subtitle_style: els.style.value,
-          video_transition: els.transition.value,
+          video_topic: summaryTopic,
+          video_language: els.videoLanguage.value,
+          voice_name: els.voiceName.value,
+          video_aspect: currentAspect,
+          subtitle_enabled: String(els.subtitleEnabled.checked),
+          subtitle_style: els.subtitleStyle.value,
+          video_transition: els.videoTransition.value,
           voice_rate: String(Number(els.voiceRate.value).toFixed(2)),
           bgm_enabled: String(els.bgmEnabled.checked),
           extra_options: JSON.stringify(extra),
@@ -907,221 +1778,32 @@
     els.copyJsonBtn.addEventListener("click", async () => {
       const payload = buildPayload();
       await navigator.clipboard.writeText(payload.inputs.extra_options);
-      showStatus("Copied <code>extra_options</code> JSON! You can paste it into GitHub Actions -> Run workflow.", "ok");
+      showStatus("Copied storyboard <code>extra_options</code> JSON!", "ok");
     });
-
-    async function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
-        reader.onerror = () => reject(reader.error || new Error("Read failed"));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function uploadFilesToUgc(files, statusEl, btnEl, selectLastImage = false) {
-      const token = els.token.value.trim();
-      if (!files.length) {
-        statusEl.innerHTML = `<span style="color:var(--err);">Select one or more photos/videos first.</span>`;
-        return;
-      }
-      if (!token) {
-        statusEl.innerHTML = `<span style="color:var(--warn);">Paste your GitHub token in Section 3 (needs <strong>Contents: Read and write</strong>), or click <strong>Open GitHub folder</strong> in UGC tab.</span>`;
-        return;
-      }
-      btnEl.disabled = true;
-      let uploaded = 0;
-      let lastUploadedName = "";
-      try {
-        for (const file of files) {
-          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-          if (file.size > 24 * 1024 * 1024) {
-            throw new Error(`${file.name} is over 24 MB. Upload larger clips via Open GitHub folder.`);
-          }
-          statusEl.textContent = `Uploading ${safeName}...`;
-          const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
-          let sha = undefined;
-          const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
-          if (check.ok) {
-            const existing = await check.json();
-            sha = existing.sha;
-          }
-          const content = await fileToBase64(file);
-          const putRes = await fetch(apiUrl, {
-            method: "PUT",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: "application/vnd.github+json",
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              message: `Upload UGC asset ${safeName}`,
-              content,
-              branch: "main",
-              ...(sha ? { sha } : {}),
-            }),
-          });
-          if (!putRes.ok) {
-            const body = await putRes.text();
-            throw new Error(`Upload failed (${putRes.status}). Make sure token has Contents: Read and write. ${body.slice(0, 120)}`);
-          }
-          uploaded += 1;
-          lastUploadedName = safeName;
-        }
-        statusEl.innerHTML = `<span style="color:var(--ok);">Uploaded ${uploaded} file(s) to <code>assets/ugc/</code>!</span>`;
-        await loadUgcFiles();
-        if (selectLastImage && lastUploadedName && /\.(jpg|jpeg|png|webp)$/i.test(lastUploadedName)) {
-          els.hfInputImage.value = lastUploadedName;
-        }
-      } catch (err) {
-        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err.message)}</span>`;
-      } finally {
-        btnEl.disabled = false;
-      }
-    }
-
-    els.uploadUgcBtn.addEventListener("click", async () => {
-      await uploadFilesToUgc(Array.from(els.ugcFileInput.files || []), els.ugcUploadStatus, els.uploadUgcBtn, false);
-      els.ugcFileInput.value = "";
-    });
-
-    els.uploadHfPhotoBtn.addEventListener("click", async () => {
-      await uploadFilesToUgc(Array.from(els.hfPhotoInput.files || []), els.hfPhotoStatus, els.uploadHfPhotoBtn, true);
-      els.hfPhotoInput.value = "";
-    });
-
-    async function loadUgcFiles() {
-      try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc`);
-        if (!res.ok) throw new Error("Unable to read assets/ugc");
-        const items = await res.json();
-        const media = items.filter((f) => /\.(mp4|mov|m4v|webm|jpg|jpeg|png|webp)$/i.test(f.name));
-        const imgs = media.filter((f) => /\.(jpg|jpeg|png|webp)$/i.test(f.name));
-        const prevImg = els.hfInputImage.value;
-        els.hfInputImage.innerHTML = `<option value="">None (pure Text-to-Video)</option>` +
-          imgs.map((f) => `<option value="${f.name}">${f.name}</option>`).join("");
-        if (prevImg) els.hfInputImage.value = prevImg;
-        if (!media.length) {
-          els.ugcList.innerHTML = `<div class="hint">No clips yet. Click <strong>Upload clips</strong> above to add .mp4 files to <code>assets/ugc/</code>.</div>`;
-          return;
-        }
-        els.ugcList.innerHTML = media.map((f) => `
-          <label class="ugc-item" style="margin:0;cursor:pointer;">
-            <input type="checkbox" class="ugc-check" value="${f.name}" checked />
-            <span>${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)</span>
-          </label>
-        `).join("");
-      } catch {
-        els.ugcList.innerHTML = `<div class="hint">Could not list <code>assets/ugc/</code> right now. Upload .mp4 files there and try again.</div>`;
-      }
-    }
-
-    async function loadGallery() {
-      try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=12`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const releases = await res.json();
-        const videos = releases
-          .map((r) => ({ release: r, asset: (r.assets || []).find((a) => a.name.endsWith(".mp4")) }))
-          .filter((x) => x.asset);
-
-        if (!videos.length) {
-          els.gallery.innerHTML = `<div class="hint">No streamable MP4 releases yet. Your next generated Reel will appear right here with an inline video player!</div>`;
-          return;
-        }
-
-        els.gallery.innerHTML = videos.map(({ release, asset }) => `
-          <article class="reel-card">
-            <video controls preload="metadata" src="${asset.browser_download_url}"></video>
-            <div class="reel-meta">
-              <div class="reel-title">${escapeHtml(release.name || release.tag_name)}</div>
-              <div class="reel-sub">${(asset.size / (1024 * 1024)).toFixed(1)} MB • ${new Date(release.published_at).toLocaleDateString()}</div>
-              <div class="pill-row">
-                <a class="btn btn-sm" href="${asset.browser_download_url}" download="${asset.name}">Download MP4</a>
-                <a class="btn btn-sm" href="${release.html_url}" target="_blank" rel="noopener">Release</a>
-                <button type="button" class="btn btn-sm btn-danger" onclick="deleteReel(${release.id}, '${escapeHtml(release.tag_name)}', this)">Delete</button>
-              </div>
-            </div>
-          </article>
-        `).join("");
-      } catch (err) {
-        els.gallery.innerHTML = `<div class="hint">Could not load releases (${escapeHtml(err.message)}).</div>`;
-      }
-    }
-
-    async function deleteReel(releaseId, tagName, btn) {
-      const token = els.token.value.trim();
-      if (!token) {
-        showStatus("Paste your GitHub token in Section 3 (needs <strong>Contents: Read and write</strong>) to delete videos.", "warn");
-        return;
-      }
-      if (!confirm(`Delete ${tagName} permanently from GitHub Releases?`)) return;
-
-      btn.disabled = true;
-      btn.textContent = "Deleting...";
-      try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/${releaseId}`, {
-          method: "DELETE",
-          headers: {
-            Accept: "application/vnd.github+json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        if (!res.ok && res.status !== 204) {
-          throw new Error(`Delete failed (${res.status}). Make sure token has Contents: Read and write.`);
-        }
-        // Best-effort cleanup of the matching git tag.
-        await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/tags/${encodeURIComponent(tagName)}`, {
-          method: "DELETE",
-          headers: {
-            Accept: "application/vnd.github+json",
-            Authorization: `Bearer ${token}`,
-          },
-        }).catch(() => {});
-        showStatus(`Deleted <strong>${escapeHtml(tagName)}</strong>.`, "ok");
-        await loadGallery();
-      } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Delete";
-        showStatus(escapeHtml(err.message), "err");
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      })[c]);
-    }
-
-    document.getElementById("refreshGalleryBtn").addEventListener("click", loadGallery);
 
     els.generateBtn.addEventListener("click", async () => {
-      const token = els.token.value.trim();
-      const payload = buildPayload();
-
-      if (!els.prompt.value.trim()) {
-        showStatus("Enter a <strong>Prompt</strong> first.", "err");
+      const hasContent = scenes.some((s) => s.narration.trim() || s.visual_prompt.trim() || s.ugc_asset);
+      if (!hasContent) {
+        showStatus("Add at least one scene narration or visual prompt first.", "err");
         return;
       }
-
-      if (sourceMode === "ugc" && payload.extra.ugc_files.length === 0) {
-        showStatus(
-          "No UGC photos/videos found or selected in <code>assets/ugc/</code>! Upload a file first — or switch to <strong>AI Video (HF Free)</strong> to animate a reference photo with <strong>Wan 2.2</strong>.",
-          "err"
-        );
-        return;
-      }
-
+      const token = els.ghToken.value.trim();
       if (!token) {
         showStatus(
-          `Add your fine-grained GitHub token above for one-click cloud trigger — or <a href="${WORKFLOW_URL}" target="_blank" rel="noopener">open GitHub Actions</a> and click <strong>Run workflow</strong> manually.`,
+          `Add your GitHub token in <strong>Cloud Setup</strong> to trigger one-click cloud renders, or <a href="${WORKFLOW_URL}" target="_blank" rel="noopener">open GitHub Actions</a>.`,
           "warn"
         );
         return;
       }
 
+      const payload = buildPayload();
+      if (payload.inputs.extra_options.length > 60000) {
+        showStatus("Storyboard JSON is too large (>60KB). Shorten scene prompts slightly.", "err");
+        return;
+      }
+
       els.generateBtn.disabled = true;
-      showStatus("Dispatching workflow on GitHub Actions...", "warn");
+      showStatus("Dispatching FlowStudio exact-scene render to GitHub Actions...", "warn");
 
       try {
         const dispatchTime = Date.now() - 5000;
@@ -1138,16 +1820,14 @@
             body: JSON.stringify({ ref: payload.ref, inputs: payload.inputs }),
           }
         );
-
         if (res.status !== 204) {
           const text = await res.text();
           throw new Error(`GitHub API ${res.status}: ${text.slice(0, 180)}`);
         }
-
-        showStatus("Triggered! Waiting for GitHub Ubuntu runner to pick up the job...", "ok");
+        showStatus("Triggered! Waiting for cloud runner to start scene generation...", "ok");
         startPolling(token, dispatchTime);
       } catch (err) {
-        showStatus(`Failed to trigger workflow: ${escapeHtml(err.message)}`, "err");
+        showStatus(`Dispatch failed: ${escapeHtml(err.message)}`, "err");
         els.generateBtn.disabled = false;
       }
     });
@@ -1155,10 +1835,9 @@
     function startPolling(token, sinceMs) {
       if (pollTimer) clearInterval(pollTimer);
       let attempts = 0;
-
       pollTimer = setInterval(async () => {
         attempts += 1;
-        if (attempts > 90) {
+        if (attempts > 120) {
           clearInterval(pollTimer);
           els.generateBtn.disabled = false;
           return;
@@ -1166,18 +1845,11 @@
         try {
           const res = await fetch(
             `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=5`,
-            {
-              headers: {
-                Accept: "application/vnd.github+json",
-                Authorization: `Bearer ${token}`,
-              },
-            }
+            { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` } }
           );
           if (!res.ok) return;
           const data = await res.json();
-          const run = (data.workflow_runs || []).find(
-            (r) => new Date(r.created_at).getTime() >= sinceMs
-          );
+          const run = (data.workflow_runs || []).find((r) => new Date(r.created_at).getTime() >= sinceMs);
           if (!run) return;
 
           if (run.status === "completed") {
@@ -1185,7 +1857,7 @@
             els.generateBtn.disabled = false;
             if (run.conclusion === "success") {
               showStatus(
-                `Done! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number} succeeded</a>. Refreshing direct preview gallery...`,
+                `Done! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number} succeeded</a>. Refreshing gallery...`,
                 "ok"
               );
               setTimeout(loadGallery, 1500);
@@ -1207,7 +1879,139 @@
       }, 6000);
     }
 
-    updatePreview();
+    // UGC Assets Loader & Uploader
+    async function loadUgcFiles() {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc`);
+        if (!res.ok) throw new Error("Unable to list assets/ugc");
+        const items = await res.json();
+        ugcFiles = items.filter((f) => /\.(mp4|mov|m4v|webm|jpg|jpeg|png|webp)$/i.test(f.name));
+        els.ugcAssetList.innerHTML = ugcFiles.length
+          ? `Available in <code>assets/ugc/</code>: ${ugcFiles.map((f) => `<code>${escapeHtml(f.name)}</code>`).join(", ")}`
+          : "No files in <code>assets/ugc/</code> yet.";
+        renderScenes();
+      } catch {
+        els.ugcAssetList.textContent = "Could not load assets/ugc/ list right now.";
+      }
+    }
+
+    async function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+        reader.onerror = () => reject(reader.error || new Error("Read failed"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    els.uploadUgcBtn.addEventListener("click", async () => {
+      const files = Array.from(els.ugcFileInput.files || []);
+      const token = els.ghToken.value.trim();
+      if (!files.length) {
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">Select one or more photos/videos first.</span>`;
+        return;
+      }
+      if (!token) {
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--warn);">Enter your GitHub token above first (needs Contents: Read and write).</span>`;
+        return;
+      }
+      els.uploadUgcBtn.disabled = true;
+      try {
+        let count = 0;
+        for (const file of files) {
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          if (file.size > 24 * 1024 * 1024) throw new Error(`${file.name} exceeds 24 MB.`);
+          els.ugcUploadStatus.textContent = `Uploading ${safeName}...`;
+          const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
+          let sha;
+          const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
+          if (check.ok) sha = (await check.json()).sha;
+          const content = await fileToBase64(file);
+          const putRes = await fetch(apiUrl, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+            body: JSON.stringify({ message: `Upload asset ${safeName}`, content, branch: "main", ...(sha ? { sha } : {}) }),
+          });
+          if (!putRes.ok) throw new Error(`Upload failed (${putRes.status})`);
+          count += 1;
+        }
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--ok);">Uploaded ${count} file(s)!</span>`;
+        els.ugcFileInput.value = "";
+        await loadUgcFiles();
+      } catch (err) {
+        els.ugcUploadStatus.innerHTML = `<span style="color:var(--err);">${escapeHtml(err.message)}</span>`;
+      } finally {
+        els.uploadUgcBtn.disabled = false;
+      }
+    });
+
+    // Gallery Loader & Delete
+    async function loadGallery() {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=12`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const releases = await res.json();
+        const videos = releases
+          .map((r) => ({ release: r, asset: (r.assets || []).find((a) => a.name.endsWith(".mp4")) }))
+          .filter((x) => x.asset);
+
+        if (!videos.length) {
+          els.gallery.innerHTML = `<div class="hint">No rendered videos yet. Click <strong>Generate Exact Video on Cloud</strong> above to create your first FlowStudio video!</div>`;
+          return;
+        }
+
+        els.gallery.innerHTML = videos.map(({ release, asset }) => `
+          <article class="reel-card">
+            <video controls preload="metadata" src="${asset.browser_download_url}"></video>
+            <div class="reel-meta">
+              <div class="reel-title">${escapeHtml(release.name || release.tag_name)}</div>
+              <div class="reel-sub">${(asset.size / (1024 * 1024)).toFixed(1)} MB • ${new Date(release.published_at).toLocaleDateString()}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                <a class="btn btn-sm" href="${asset.browser_download_url}" download="${asset.name}">Download</a>
+                <a class="btn btn-sm" href="${release.html_url}" target="_blank" rel="noopener">Release</a>
+                <button type="button" class="btn btn-sm btn-danger" onclick="deleteReel(${release.id}, '${escapeHtml(release.tag_name)}', this)">Delete</button>
+              </div>
+            </div>
+          </article>
+        `).join("");
+      } catch (err) {
+        els.gallery.innerHTML = `<div class="hint">Could not load releases (${escapeHtml(err.message)}).</div>`;
+      }
+    }
+
+    window.deleteReel = async (releaseId, tagName, btn) => {
+      const token = els.ghToken.value.trim();
+      if (!token) {
+        showStatus("Add your GitHub token in <strong>Cloud Setup</strong> to delete videos.", "warn");
+        return;
+      }
+      if (!confirm(`Delete ${tagName} permanently from GitHub Releases?`)) return;
+      btn.disabled = true;
+      btn.textContent = "Deleting...";
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/${releaseId}`, {
+          method: "DELETE",
+          headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok && res.status !== 204) throw new Error(`HTTP ${res.status}`);
+        await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/tags/${encodeURIComponent(tagName)}`, {
+          method: "DELETE",
+          headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` },
+        }).catch(() => {});
+        await loadGallery();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Delete";
+        showStatus(`Delete failed: ${escapeHtml(err.message)}`, "err");
+      }
+    };
+
+    document.getElementById("refreshGalleryBtn").addEventListener("click", loadGallery);
+
+    // Initialize
+    els.masterPrompt.value = scenes.map((s) => s.narration).join("\n---\n");
+    els.masterWordCount.textContent = `${els.masterPrompt.value.trim().split(/\s+/).length} words`;
+    renderScenes();
     loadUgcFiles();
     loadGallery();
   </script>
