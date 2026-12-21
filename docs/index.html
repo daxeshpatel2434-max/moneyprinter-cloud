@@ -1212,6 +1212,7 @@
       const file = els.sharedPhotoInput.files && els.sharedPhotoInput.files[0];
       if (!file) return;
       pendingLocalFile = file;
+      els.sharedPhotoInput.value = "";
       if (pendingLocalUrl) URL.revokeObjectURL(pendingLocalUrl);
       pendingLocalUrl = URL.createObjectURL(file);
       scenes[activeSceneIdx].ugc_asset = "";
@@ -1509,8 +1510,17 @@
       return new Promise((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(String(r.result).split(",")[1] || "");
-        r.onerror = () => reject(r.error);
-        r.readAsDataURL(file);
+        r.onerror = () => reject(new Error(
+          `Could not read "${file.name}". The file may have moved, become unavailable, or be stored online only. Select it again; if it still fails, download or copy it to your device first.`
+        ));
+        r.onabort = () => reject(new Error(`Reading "${file.name}" was cancelled. Select it again and retry.`));
+        try {
+          r.readAsDataURL(file);
+        } catch {
+          reject(new Error(
+            `Could not read "${file.name}". Select it again; if it still fails, download or copy it to your device first.`
+          ));
+        }
       });
     }
 
@@ -1521,11 +1531,11 @@
         throw new Error(`${pendingLocalFile.name} is over 24 MB.`);
       }
       setStatus(`Uploading ${escapeHtml(safeName)} to repo...`, "warn");
+      const content = await fileToBase64(pendingLocalFile);
       const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
       let sha;
       const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
       if (check.ok) sha = (await check.json()).sha;
-      const content = await fileToBase64(pendingLocalFile);
       const putRes = await fetch(apiUrl, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
