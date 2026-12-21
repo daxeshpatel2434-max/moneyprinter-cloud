@@ -26,6 +26,7 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+import dataclasses
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -47,7 +48,7 @@ DEFAULT_VOICES = {
     "hi": "hi-IN-MadhurNeural",
 }
 
-GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+GEMINI_MODELS = ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
 
 XFADE_MAP = {
     "none": "",
@@ -159,6 +160,109 @@ def resolve_voice(language: str, requested_voice: str) -> str:
     return voice
 
 
+VOICES_BY_GENDER = {
+    ("en", "female"): "en-IN-NeerjaNeural",
+    ("en", "male"): "en-IN-PrabhatNeural",
+    ("hi", "female"): "hi-IN-SwaraNeural",
+    ("hi", "male"): "hi-IN-MadhurNeural",
+}
+_FEMALE_RE = re.compile(r"\b(woman|women|girl|lady|female|she|her|mother|mom|wife|actress|bride|ladki|aurat|mahila)\b", re.I)
+_MALE_RE = re.compile(r"\b(man|men|boy|guy|male|he|his|him|father|dad|husband|actor|groom|ladka|aadmi|purush)\b", re.I)
+
+
+def infer_voice_gender(text: str) -> str:
+    """Return 'female' / 'male' from character words in the prompt, or '' when unclear."""
+    f = len(_FEMALE_RE.findall(text or ""))
+    m = len(_MALE_RE.findall(text or ""))
+    if f == m:
+        return ""
+    return "female" if f > m else "male"
+
+
+def pick_voice(language: str, requested_voice: str, gender_pref: str, context_text: str) -> str:
+    """Explicit voice wins; otherwise match the character gender (male/female) for the language."""
+    if (requested_voice or "").strip():
+        return resolve_voice(language, requested_voice)
+    gender = str(gender_pref or "").strip().lower()
+    if gender not in {"male", "female"}:
+        gender = infer_voice_gender(context_text)
+    voice = VOICES_BY_GENDER.get((language, gender)) if gender else None
+    return voice or resolve_voice(language, "")
+
+
+_SCENE_MARKER_RE = re.compile(r"\b(?:Scene|Panel|Shot)\s*(\d+)\s*\)?\s*[:\-\u2013]\s*", re.I)
+_OVERLAY_RE = re.compile(r"[^.]*\btext overlay\b[^'\"]*['\"].*?['\"]\.?", re.I | re.S)
+_MARKER_TAIL_RE = re.compile(
+    r"[\s.,;]*(?:(?:top|middle|bottom|first|second|third|upper|lower|left|right|center|centre)\s+)?"
+    r"(?:panel|scene|shot)?\s*\(?\s*$",
+    re.I,
+)
+
+
+def split_collage_prompt(prompt: str) -> list[str]:
+    """Split a 'Scene 1: ... Scene 2: ... Style: ...' collage prompt into separate scene prompts.
+
+    The layout preamble ("3-panel storyboard, stacked vertically") is dropped, on-screen text
+    overlays are removed, and a trailing 'Style:' block is appended to every scene so the look
+    stays consistent. Returns [prompt] unchanged when fewer than two scene markers exist.
+    """
+    text = (prompt or "").strip().strip('"').strip()
+    markers = list(_SCENE_MARKER_RE.finditer(text))
+    if len(markers) < 2:
+        return [prompt]
+    segments: list[str] = []
+    for i, m in enumerate(markers):
+        end = markers[i + 1].start() if i + 1 < len(markers) else len(text)
+        segments.append(text[m.end():end])
+    style = ""
+    last_style = re.search(r"\bStyle\s*:\s*", segments[-1], re.I)
+    if last_style:
+        style = segments[-1][last_style.end():].strip().strip('"').strip()
+        segments[-1] = segments[-1][:last_style.start()]
+    cleaned: list[str] = []
+    for seg in segments:
+        seg = _OVERLAY_RE.sub("", seg)
+        seg = _MARKER_TAIL_RE.sub("", seg).strip(" \t\r\n.,;")
+        if seg:
+            cleaned.append(f"{seg}. {style}" if style else seg)
+    return cleaned if len(cleaned) >= 2 else [prompt]
+
+
+def write_narration_with_gemini(
+    scenes: list[SceneSpec], *, language: str, api_key: str
+) -> list[SceneSpec]:
+    """Fill ONLY empty narration lines (never touches locked text) with short spoken lines."""
+    todo = [s for s in scenes if not s.narration.strip() and s.visual_prompt.strip()]
+    if not todo or not api_key:
+        return scenes
+    lang_label = "Hindi (Devanagari script)" if language == "hi" else "English"
+    payload = [
+        {
+            "index": s.index,
+            "visual": s.visual_prompt[:400],
+            "max_words": max(4, int(clamp_float(s.duration_sec, 5.0, 1.0, 30.0) * 2.3)),
+        }
+        for s in todo
+    ]
+    instruction = (
+        f"Write one short, natural spoken line in {lang_label} for each scene, as the on-screen character or a narrator.\n"
+        "Say only what fits the visual, no invented facts, no hashtags, no emojis, stay within max_words.\n"
+        f"Scenes JSON: {json.dumps(payload, ensure_ascii=False)}\n"
+        'Return JSON array: [{"index": 1, "narration": "..."}]'
+    )
+    try:
+        result = _gemini_generate_json(instruction, api_key)
+        by_idx = {int(i["index"]): i for i in result if isinstance(i, dict) and "index" in i}
+        for s in todo:
+            line = str((by_idx.get(s.index) or {}).get("narration", "") or "").strip()
+            if line:
+                s.narration = line
+                s.duration_mode = "strict"
+    except Exception as exc:
+        print(f"Warning: Auto narration skipped ({exc}); scenes stay silent.", file=sys.stderr)
+    return scenes
+
+
 def split_text_to_scenes(text: str) -> list[str]:
     """Deterministically split a script/prompt into clean scenes without altering words."""
     raw = (text or "").strip()
@@ -176,12 +280,62 @@ def split_text_to_scenes(text: str) -> list[str]:
     return sentences if sentences else [raw]
 
 
+_GEMINI_DISCOVERY_SKIP = ("image", "tts", "live", "audio", "embedding", "vision", "robotics", "computer", "learnlm")
+_GEMINI_CACHE: dict[str, list[str]] = {}
+
+
+def rank_gemini_models(names: list[str]) -> list[str]:
+    """Order discovered Gemini model names: stable flash first, newest version first."""
+
+    def key(name: str) -> tuple[int, int, float]:
+        unstable = 1 if any(t in name for t in ("preview", "exp", "thinking")) else 0
+        lite = 1 if "lite" in name else 0
+        match = re.search(r"gemini-(\d+(?:\.\d+)?)", name)
+        version = float(match.group(1)) if match else 0.0
+        return (unstable, lite, -version)
+
+    usable = [
+        n for n in names
+        if "flash" in n and not any(t in n for t in _GEMINI_DISCOVERY_SKIP)
+    ]
+    return sorted(dict.fromkeys(usable), key=key)
+
+
+def gemini_model_candidates(api_key: str) -> list[str]:
+    """Env override, then models this key can actually call (ListModels), then static fallbacks."""
+    if api_key in _GEMINI_CACHE:
+        return _GEMINI_CACHE[api_key]
+    candidates: list[str] = []
+    override = os.environ.get("GEMINI_MODEL", "").strip()
+    if override:
+        candidates.append(override)
+    try:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models"
+            f"?pageSize=200&key={urllib.parse.quote(api_key)}"
+        )
+        with urllib.request.urlopen(url, timeout=20) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        names = [
+            str(m.get("name", "")).split("/", 1)[-1]
+            for m in body.get("models", [])
+            if "generateContent" in (m.get("supportedGenerationMethods") or [])
+        ]
+        candidates.extend(rank_gemini_models(names))
+    except Exception as exc:
+        print(f"Warning: Gemini ListModels failed ({exc}); using static model list.", file=sys.stderr)
+    candidates.extend(GEMINI_MODELS)
+    result = list(dict.fromkeys(candidates))
+    _GEMINI_CACHE[api_key] = result
+    return result
+
+
 def _gemini_generate_json(prompt_text: str, api_key: str) -> Any:
     """Call Gemini REST API and parse JSON output cleanly."""
     if not api_key:
         raise ValueError("GEMINI_API_KEY is not configured.")
     last_err: Exception | None = None
-    for model in GEMINI_MODELS:
+    for model in gemini_model_candidates(api_key)[:6]:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={urllib.parse.quote(api_key)}"
@@ -513,10 +667,27 @@ def resolve_storyboard(
                 api_key=gemini_api_key,
             )
 
+    # A single scene that is really a multi-panel collage becomes one scene per panel.
+    expanded: list[SceneSpec] = []
+    for sc in scenes:
+        parts = split_collage_prompt(sc.visual_prompt) if not sc.narration.strip() else [sc.visual_prompt]
+        if len(parts) < 2:
+            expanded.append(sc)
+            continue
+        for part in parts:
+            expanded.append(dataclasses.replace(sc, visual_prompt=part, stock_query=""))
+    if len(expanded) != len(scenes):
+        for i, sc in enumerate(expanded, start=1):
+            sc.index = i
+            sc.seed = base_seed + i * 31
+        scenes = expanded
+
     # Enrich only missing visual_prompt/stock_query fields; NEVER alter narration!
     scenes = direct_visual_prompts_with_gemini(scenes, api_key=gemini_api_key, topic_context=topic.strip())
     if bool(extra_opts.get("refine_action_prompts", True)):
         scenes = refine_action_prompts_with_gemini(scenes, api_key=gemini_api_key)
+    if voiceover_enabled and bool(extra_opts.get("auto_narration", True)):
+        scenes = write_narration_with_gemini(scenes, language=language, api_key=gemini_api_key)
     for s in scenes:
         if default_ugc_asset and not s.ugc_asset:
             s.ugc_asset = default_ugc_asset
@@ -796,41 +967,112 @@ def fit_clip_to_exact_duration(
     height: int,
     tail_pad_sec: float = 0.0,
     fps: int = 24,
+    enhance: bool = False,
 ) -> Path:
-    """Scale, crop, and time-fit a video clip to exact target_duration (+ optional tail_pad)."""
+    """Scale, crop, and time-fit a video clip to exact target_duration (+ optional tail_pad).
+
+    enhance=True (AI clips): motion-interpolate 16fps AI output to smooth 24fps at native
+    resolution, then Lanczos-upscale with light sharpening and a small contrast/colour lift.
+    """
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg is required.")
     src_dur = probe_duration(src_video)
     total_out = target_duration + max(0.0, tail_pad_sec)
 
-    # Gently slow down slightly if clip is within 1.5x of target_duration; otherwise loop seamlessly.
-    if src_dur < target_duration and target_duration / src_dur <= 1.5:
-        pts_factor = target_duration / src_dur
-        vf = (
-            f"setpts={pts_factor:.4f}*PTS,"
-            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},fps={fps},format=yuv420p"
+    def build(use_enhance: bool) -> list[str]:
+        interp = (
+            f"minterpolate=fps={fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+            if use_enhance else ""
         )
-        cmd = [ffmpeg, "-y", "-i", str(src_video)]
-    else:
-        vf = (
-            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},fps={fps},format=yuv420p"
+        look = (
+            ",unsharp=5:5:0.7:3:3:0.3,eq=contrast=1.05:saturation=1.08"
+            if use_enhance else ""
         )
-        cmd = [ffmpeg, "-y", "-stream_loop", "-1", "-i", str(src_video)]
+        scale = (
+            f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,"
+            f"crop={width}:{height}"
+        )
+        # Gently slow down slightly if clip is within 1.5x of target_duration; otherwise loop seamlessly.
+        if src_dur < target_duration and target_duration / src_dur <= 1.5:
+            pts_factor = target_duration / src_dur
+            vf = f"setpts={pts_factor:.4f}*PTS,{interp}{scale}{look},fps={fps},format=yuv420p"
+            cmd = [ffmpeg, "-y", "-i", str(src_video)]
+        else:
+            vf = f"{interp}{scale}{look},fps={fps},format=yuv420p"
+            cmd = [ffmpeg, "-y", "-stream_loop", "-1", "-i", str(src_video)]
+        if tail_pad_sec > 0:
+            vf += f",tpad=stop_mode=clone:stop_duration={tail_pad_sec + 0.5:.3f}"
+        vf += f",trim=duration={total_out:.4f},setpts=PTS-STARTPTS"
+        cmd.extend([
+            "-vf", vf, "-an",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+            "-movflags", "+faststart", str(dest_video),
+        ])
+        return cmd
 
-    if tail_pad_sec > 0:
-        vf += f",tpad=stop_mode=clone:stop_duration={tail_pad_sec + 0.5:.3f}"
-
-    vf += f",trim=duration={total_out:.4f},setpts=PTS-STARTPTS"
-    cmd.extend([
-        "-vf", vf, "-an",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "19",
-        "-movflags", "+faststart", str(dest_video),
-    ])
-    subprocess.run(cmd, check=True)
+    if enhance:
+        try:
+            subprocess.run(build(True), check=True)
+            return dest_video
+        except subprocess.CalledProcessError:
+            print("Warning: enhance filters failed; re-encoding without them.", file=sys.stderr)
+    subprocess.run(build(False), check=True)
     return dest_video
+
+
+def generate_chained_ai_clip(
+    *,
+    prompt: str,
+    ai_w: int,
+    ai_h: int,
+    target_duration: float,
+    negative_prompt: str,
+    first_image: Path | None,
+    hf_token: str | None,
+    seed: int,
+    ai_mode: str,
+    camera_motion: str,
+    work_dir: Path,
+    output_path: Path,
+    max_segments: int = 3,
+) -> Path:
+    """Build a longer AI clip by continuing each ~3.5s segment from the previous last frame.
+
+    Stops early (and keeps what exists) if a segment had to fall back to plain camera motion,
+    because further segments would only burn more free quota.
+    """
+    if ai_mode == "keyframe_motion" or target_duration <= 4.2:
+        hf_ai_video.generate_scene_clip(
+            prompt=prompt, width=ai_w, height=ai_h,
+            duration=min(5.0, max(2.0, target_duration)),
+            negative_prompt=negative_prompt, input_image=first_image, hf_token=hf_token,
+            seed=seed, ai_mode=ai_mode, camera_motion=camera_motion,
+            work_dir=work_dir, output_path=output_path,
+        )
+        return output_path
+
+    segments = max(1, min(max_segments, math.ceil(target_duration / 3.5)))
+    clips: list[Path] = []
+    image = first_image
+    for i in range(segments):
+        seg_out = work_dir / f"{output_path.stem}_seg{i + 1}.mp4"
+        seg_prompt = prompt if i == 0 else f"{prompt}, continuing the same action smoothly from the previous shot"
+        hf_ai_video.generate_scene_clip(
+            prompt=seg_prompt, width=ai_w, height=ai_h,
+            duration=min(5.0, max(2.0, target_duration - 3.5 * i)),
+            negative_prompt=negative_prompt, input_image=image, hf_token=hf_token,
+            seed=seed + i * 7, ai_mode="keyframe_i2v" if (image is not None or i > 0) else ai_mode,
+            camera_motion=camera_motion, work_dir=work_dir, output_path=seg_out,
+        )
+        clips.append(seg_out)
+        if hf_ai_video.LAST_CLIP_USED_FALLBACK or i == segments - 1:
+            break
+        image = extract_last_frame(seg_out, work_dir / f"{output_path.stem}_seg{i + 1}_last.jpg")
+        if image is None:
+            break
+    hf_ai_video.merge_clips_ffmpeg(clips, output_path, ai_w, ai_h)
+    return output_path
 
 
 def produce_scene_video(
@@ -855,19 +1097,20 @@ def produce_scene_video(
     ai_w, ai_h = hf_ai_video.resolve_dimensions(aspect)
     source = spec.visual_source
     ken_burns_motion = spec.camera_motion if spec.camera_motion in {"zoom_in", "zoom_out", "pan_left", "pan_right", "static"} else "zoom_in"
+    ai_clip = False
 
     if source == "ugc_asset" and spec.ugc_asset:
         asset_path = hf_ai_video.resolve_input_image(repo_root, spec.ugc_asset)
         if asset_path is None:
             raise FileNotFoundError(f"UGC asset not found: {spec.ugc_asset}")
         if asset_path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-            hf_ai_video.generate_scene_clip(
+            generate_chained_ai_clip(
                 prompt=spec.visual_prompt,
-                width=ai_w,
-                height=ai_h,
-                duration=min(5.0, max(2.0, prepared.scene_duration)),
+                ai_w=ai_w,
+                ai_h=ai_h,
+                target_duration=prepared.scene_duration,
                 negative_prompt=spec.negative_prompt,
-                input_image=asset_path,
+                first_image=asset_path,
                 hf_token=hf_token,
                 seed=spec.seed,
                 ai_mode="keyframe_i2v",
@@ -875,6 +1118,7 @@ def produce_scene_video(
                 work_dir=work_dir,
                 output_path=raw_clip,
             )
+            ai_clip = True
         else:
             raw_clip = asset_path
     elif source == "stock_exact":
@@ -910,13 +1154,13 @@ def produce_scene_video(
             "ai_direct_t2v": "direct_t2v",
         }
         seed_image = prev_last_frame if (spec.continue_from_prev and prev_last_frame is not None) else None
-        hf_ai_video.generate_scene_clip(
+        generate_chained_ai_clip(
             prompt=spec.visual_prompt,
-            width=ai_w,
-            height=ai_h,
-            duration=prepared.scene_duration,
+            ai_w=ai_w,
+            ai_h=ai_h,
+            target_duration=prepared.scene_duration,
             negative_prompt=spec.negative_prompt,
-            input_image=seed_image,
+            first_image=seed_image,
             hf_token=hf_token,
             seed=spec.seed,
             ai_mode="keyframe_i2v" if seed_image is not None else ai_mode_map.get(source, "keyframe_i2v"),
@@ -924,6 +1168,7 @@ def produce_scene_video(
             work_dir=work_dir,
             output_path=raw_clip,
         )
+        ai_clip = True
 
     return fit_clip_to_exact_duration(
         raw_clip,
@@ -932,6 +1177,7 @@ def produce_scene_video(
         width=width,
         height=height,
         tail_pad_sec=tail_pad_sec,
+        enhance=ai_clip and not hf_ai_video.LAST_CLIP_USED_FALLBACK,
     )
 
 
@@ -1306,6 +1552,12 @@ def main(argv: list[str] | None = None) -> int:
         print("Error: No scenes could be resolved from prompt or storyboard.", file=sys.stderr)
         return 1
 
+    voice = pick_voice(
+        args.video_language,
+        args.voice_name,
+        str(extra_opts.get("voice_gender", "auto")),
+        " ".join([args.video_topic] + [sc.visual_prompt for sc in scenes]),
+    )
     print(f"Resolved {len(scenes)} scene(s) ({args.video_aspect} -> {width}x{height}, voice={voice})...")
     with tempfile.TemporaryDirectory() as tmpdir:
         work = Path(tmpdir)

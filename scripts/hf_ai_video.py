@@ -46,6 +46,10 @@ LTX_DIMENSIONS = {
 }
 
 
+# True when the most recent generate_scene_clip() ended on plain camera motion instead of AI motion.
+LAST_CLIP_USED_FALLBACK = False
+
+
 def resolve_dimensions(aspect: str) -> tuple[int, int]:
     """Return (width, height) dimensions for Wan / FLUX / general video Spaces."""
     return ASPECT_DIMENSIONS.get(aspect, ASPECT_DIMENSIONS["9:16"])
@@ -386,6 +390,40 @@ def run_wan_fallback(
     return extract_video_path(result)
 
 
+def run_animatelcm_svd(
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    duration: float,
+    negative_prompt: str,
+    input_image: Path | None,
+    hf_token: str | None,
+    seed: int,
+) -> str:
+    """Last-resort real-motion I2V (no text prompt) when Wan quota is exhausted."""
+    if input_image is None:
+        raise ValueError("AnimateLCM-SVD requires an input image.")
+    from gradio_client import handle_file
+
+    client = _make_client("wangfuyun/AnimateLCM-SVD", hf_token)
+    print(f"Calling wangfuyun/AnimateLCM-SVD /video ({width}x{height}, seed={seed})...")
+    result = client.predict(
+        handle_file(str(input_image)),
+        seed,
+        False,
+        127,
+        8,
+        1.2,
+        1.0,
+        width,
+        height,
+        4,
+        api_name="/video",
+    )
+    return extract_video_path(result)
+
+
 def select_provider_chain(has_input_image: bool) -> list[tuple[str, Any]]:
     """Prefer Wan 2.2 for Image-to-Video (much higher face/UGC/keyframe quality)."""
     if has_input_image:
@@ -393,6 +431,7 @@ def select_provider_chain(has_input_image: bool) -> list[tuple[str, Any]]:
             ("zerogpu-aoti/wan2-2-fp8da-aoti-faster", run_wan22_i2v),
             ("multimodalart/wan2-1-fast", run_wan_fallback),
             ("Lightricks/ltx-video-distilled", run_ltx_video),
+            ("wangfuyun/AnimateLCM-SVD", run_animatelcm_svd),
         ]
     return [
         ("multimodalart/wan2-1-fast", run_wan_fallback),
@@ -612,6 +651,8 @@ def generate_scene_clip(
     - ``keyframe_motion``: FLUX.1-schnell keyframe -> smooth FFmpeg Ken Burns motion.
     - ``direct_t2v``: Direct Wan 2.1 / LTX Text-to-Video (falls back to keyframe if T2V fails).
     """
+    global LAST_CLIP_USED_FALLBACK
+    LAST_CLIP_USED_FALLBACK = False
     grounded_prompt = build_grounded_visual_prompt(prompt)
     mode = (ai_mode or "keyframe_i2v").strip().lower()
     if mode not in {"keyframe_i2v", "keyframe_motion", "direct_t2v"}:
@@ -681,6 +722,11 @@ def generate_scene_clip(
         print(
             f"Warning: I2V Spaces unavailable ({exc}); animating exact AI keyframe with smooth camera motion.",
             file=sys.stderr,
+        )
+        LAST_CLIP_USED_FALLBACK = True
+        print(
+            "::warning::AI video quota/Space failed, so this clip is ONLY camera motion on a still image "
+            "(Ken Burns). Set HF_TOKEN secret and retry later for real AI motion."
         )
         return render_ken_burns_clip(
             image_path=keyframe_path,

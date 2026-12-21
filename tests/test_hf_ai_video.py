@@ -51,6 +51,12 @@ class TestHfAiVideo(unittest.TestCase):
         self.assertEqual(i2v[0], "zerogpu-aoti/wan2-2-fp8da-aoti-faster")
         self.assertEqual(t2v[0], "multimodalart/wan2-1-fast")
 
+    def test_provider_chain_ends_with_real_motion_fallback(self) -> None:
+        i2v = [name for name, _ in hf_ai_video.select_provider_chain(True)]
+        self.assertEqual(i2v[-1], "wangfuyun/AnimateLCM-SVD")
+        t2v = [name for name, _ in hf_ai_video.select_provider_chain(False)]
+        self.assertNotIn("wangfuyun/AnimateLCM-SVD", t2v)
+
     def test_extract_video_path_variants(self) -> None:
         self.assertEqual(hf_ai_video.extract_video_path("/tmp/out.mp4"), "/tmp/out.mp4")
         self.assertEqual(
