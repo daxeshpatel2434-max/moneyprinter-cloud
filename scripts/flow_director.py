@@ -1036,6 +1036,7 @@ def generate_chained_ai_clip(
     work_dir: Path,
     output_path: Path,
     max_segments: int = 3,
+    fallback_image: Path | None = None,
 ) -> Path:
     """Build a longer AI clip by continuing each ~3.5s segment from the previous last frame.
 
@@ -1048,7 +1049,7 @@ def generate_chained_ai_clip(
             duration=min(5.0, max(2.0, target_duration)),
             negative_prompt=negative_prompt, input_image=first_image, hf_token=hf_token,
             seed=seed, ai_mode=ai_mode, camera_motion=camera_motion,
-            work_dir=work_dir, output_path=output_path,
+            work_dir=work_dir, output_path=output_path, fallback_image=fallback_image,
         )
         return output_path
 
@@ -1064,6 +1065,7 @@ def generate_chained_ai_clip(
             negative_prompt=negative_prompt, input_image=image, hf_token=hf_token,
             seed=seed + i * 7, ai_mode="keyframe_i2v" if (image is not None or i > 0) else ai_mode,
             camera_motion=camera_motion, work_dir=work_dir, output_path=seg_out,
+            fallback_image=fallback_image if i == 0 else None,
         )
         clips.append(seg_out)
         if hf_ai_video.LAST_CLIP_USED_FALLBACK or i == segments - 1:
@@ -1117,6 +1119,7 @@ def produce_scene_video(
                 camera_motion=spec.camera_motion,
                 work_dir=work_dir,
                 output_path=raw_clip,
+                fallback_image=prev_last_frame,
             )
             ai_clip = True
         else:
@@ -1167,6 +1170,7 @@ def produce_scene_video(
             camera_motion=ken_burns_motion,
             work_dir=work_dir,
             output_path=raw_clip,
+            fallback_image=prev_last_frame,
         )
         ai_clip = True
 
@@ -1532,6 +1536,7 @@ def main(argv: list[str] | None = None) -> int:
 
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    hf_ai_video.check_hf_token(hf_token)
     pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
     pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
 
