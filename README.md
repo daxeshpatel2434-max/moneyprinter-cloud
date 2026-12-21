@@ -15,6 +15,18 @@ Generate **Google Flow & Google Vids-style** AI videos, Reels, YouTube Shorts, a
 - **Google Flow / Vids Web Studio (`docs/index.html`)**
   - Interactive scene-by-scene storyboard cards, proportional timeline track, live browser storyboard playback preview, seed lock, and one-click GitHub Actions trigger + inline GitHub Releases video gallery.
 
+## Free quality upgrades (no paid API)
+
+- **Collage prompts auto-split**: a "Scene 1 / Scene 2 / Scene 3 ... Style:" prompt becomes one scene per panel; on-screen text overlays are removed and the `Style:` block is shared by all scenes.
+- **Longer real AI motion**: scenes longer than ~4s are built from chained Wan 2.2 segments, each continuing from the previous last frame (max 3 per scene to save free quota).
+- **Smoother, sharper output**: AI clips are motion-interpolated to 24fps and Lanczos-upscaled with light sharpening.
+- **Gemini 404 fixed**: usable Gemini models are discovered via `ListModels` for your key (override with the `GEMINI_MODEL` env var).
+- **Auto narration**: when voiceover is on and a scene has no text, Gemini writes a short line (never touches text you locked). Disable with `"auto_narration": false`.
+- **Gender-matched voice**: leave voice blank and it picks a male/female Edge TTS voice from the prompt, or set `"voice_gender": "male" | "female"`.
+- **Honest fallback**: if free HF quota runs out, the run shows a `::warning::` that the clip is only camera motion (Ken Burns), and `AnimateLCM-SVD` is tried first for real motion.
+
+**Limits of free:** Hugging Face ZeroGPU clips are roughly 3.5s at 832x480 with a daily quota. Set `HF_TOKEN` for a larger quota. Kling/Veo-level realism, native speech and lip-sync need paid models.
+
 ## Project Structure
 
 ```text

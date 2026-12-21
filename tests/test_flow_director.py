@@ -163,5 +163,58 @@ class TestFlowDirector(unittest.TestCase):
         self.assertIn("Smile and wave at camera", scenes[0].visual_prompt)
 
 
+class FreeQualityTests(unittest.TestCase):
+    COLLAGE = (
+        '"A vertical 3-panel cinematic storyboard for a Reel. The panels are stacked vertically. '
+        "Top panel (Scene 1): A young woman in a moving train looking out at dawn. "
+        "Subtle text overlay at bottom: 'Sometimes you need to pause the noise...'. "
+        "Middle panel (Scene 2): The woman walking on a misty mountain road. "
+        "Bottom panel (Scene 3): The woman smiling with a glass of chai on a veranda. "
+        'Style: Filmic, 35mm film grain, warm golden tones."'
+    )
+
+    def test_split_collage_prompt(self) -> None:
+        parts = flow_director.split_collage_prompt(self.COLLAGE)
+        self.assertEqual(len(parts), 3)
+        self.assertTrue(parts[0].startswith("A young woman in a moving train"))
+        self.assertTrue(parts[1].startswith("The woman walking"))
+        for part in parts:
+            self.assertNotIn("text overlay", part.lower())
+            self.assertNotIn("panel", part.lower())
+            self.assertIn("35mm film grain", part)
+
+    def test_split_collage_prompt_leaves_normal_prompt(self) -> None:
+        self.assertEqual(flow_director.split_collage_prompt("A man runs on a beach"), ["A man runs on a beach"])
+
+    def test_collage_becomes_multiple_scenes(self) -> None:
+        scenes = flow_director.resolve_storyboard(
+            topic="x",
+            language="en",
+            extra_opts={
+                "voiceover_enabled": False,
+                "storyboard": [{"visual_prompt": self.COLLAGE, "duration_sec": 5}],
+            },
+            gemini_api_key="",
+        )
+        self.assertEqual([s.index for s in scenes], [1, 2, 3])
+        self.assertEqual(len({s.seed for s in scenes}), 3)
+
+    def test_voice_gender_matches_character(self) -> None:
+        self.assertEqual(flow_director.infer_voice_gender("a young woman, she smiles"), "female")
+        self.assertEqual(flow_director.infer_voice_gender("a man and his dog"), "male")
+        self.assertEqual(flow_director.pick_voice("hi", "", "auto", "a woman walking"), "hi-IN-SwaraNeural")
+        self.assertEqual(flow_director.pick_voice("en", "", "male", "anything"), "en-IN-PrabhatNeural")
+        self.assertEqual(flow_director.pick_voice("hi", "", "auto", "a mountain"), "hi-IN-MadhurNeural")
+
+    def test_rank_gemini_models_prefers_stable_flash(self) -> None:
+        ranked = flow_director.rank_gemini_models([
+            "gemini-3.5-flash-preview", "gemini-3.5-flash-lite", "gemini-3.5-flash",
+            "gemini-2.5-flash", "gemini-3.5-flash-image", "gemini-3.5-pro",
+        ])
+        self.assertEqual(ranked[0], "gemini-3.5-flash")
+        self.assertNotIn("gemini-3.5-flash-image", ranked)
+        self.assertNotIn("gemini-3.5-pro", ranked)
+
+
 if __name__ == "__main__":
     unittest.main()
