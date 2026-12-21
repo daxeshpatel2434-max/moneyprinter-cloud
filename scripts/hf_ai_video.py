@@ -19,12 +19,15 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import json
 import os
 import random
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +51,32 @@ LTX_DIMENSIONS = {
 
 # True when the most recent generate_scene_clip() ended on plain camera motion instead of AI motion.
 LAST_CLIP_USED_FALLBACK = False
+
+
+def check_hf_token(token: str | None) -> str:
+    """Print whether HF_TOKEN is valid (whoami). Returns 'missing' | 'valid' | 'invalid' | 'unknown'."""
+    if not token:
+        print("::warning::HF_TOKEN is EMPTY, so only the tiny shared anonymous ZeroGPU quota is used.")
+        return "missing"
+    try:
+        req = urllib.request.Request(
+            "https://huggingface.co/api/whoami-v2",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            info = json.loads(resp.read().decode("utf-8"))
+        name = info.get("name", "?")
+        pro = bool(info.get("isPro"))
+        print(f"HF token OK: account={name}, pro={pro} (free accounts get a small daily ZeroGPU quota; PRO gets much more).")
+        return "valid"
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            print("::warning::HF_TOKEN is INVALID or expired, so ZeroGPU treats runs as anonymous. Create a new token at huggingface.co/settings/tokens and update the GitHub secret.")
+            return "invalid"
+        print(f"Warning: HF token check HTTP {exc.code}", file=sys.stderr)
+    except Exception as exc:
+        print(f"Warning: HF token check failed ({exc})", file=sys.stderr)
+    return "unknown"
 
 
 def resolve_dimensions(aspect: str) -> tuple[int, int]:
@@ -643,6 +672,7 @@ def generate_scene_clip(
     camera_motion: str = "zoom_in",
     work_dir: Path,
     output_path: Path,
+    fallback_image: Path | None = None,
 ) -> Path:
     """Generate a prompt-grounded AI video clip using the requested strategy.
 
@@ -683,15 +713,33 @@ def generate_scene_clip(
     keyframe_path = input_image
     if keyframe_path is None:
         keyframe_path = work_dir / f"keyframe_{seed}.png"
-        generate_keyframe_image(
-            prompt=grounded_prompt,
-            width=width,
-            height=height,
-            negative_prompt=negative_prompt,
-            hf_token=hf_token,
-            seed=seed,
-            output_path=keyframe_path,
-        )
+        try:
+            generate_keyframe_image(
+                prompt=grounded_prompt,
+                width=width,
+                height=height,
+                negative_prompt=negative_prompt,
+                hf_token=hf_token,
+                seed=seed,
+                output_path=keyframe_path,
+            )
+        except Exception as exc:
+            if fallback_image is None or not Path(fallback_image).is_file():
+                raise
+            LAST_CLIP_USED_FALLBACK = True
+            print(
+                "::warning::Keyframe image generation failed (free quota?); reusing the previous scene's last frame "
+                "with camera motion for this scene instead of crashing."
+            )
+            print(f"Warning: keyframe failed: {exc}", file=sys.stderr)
+            return render_ken_burns_clip(
+                image_path=Path(fallback_image),
+                output_path=output_path,
+                duration=max(1.0, float(duration)),
+                width=width,
+                height=height,
+                motion=camera_motion,
+            )
 
     if mode == "keyframe_motion":
         return render_ken_burns_clip(
@@ -765,6 +813,7 @@ def main(argv: list[str] | None = None) -> int:
     duration = clamp_duration(args.duration)
     num_clips = clamp_num_clips(args.num_clips)
     hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    check_hf_token(hf_token)
     input_image = resolve_input_image(args.repo_root.resolve(), args.input_image)
     scene_prompts = split_scene_prompts(prompt, num_clips)
 
