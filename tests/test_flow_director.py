@@ -117,6 +117,35 @@ class TestFlowDirector(unittest.TestCase):
         self.assertEqual(flow_director.resolve_voice("hi", "en-AU-NatashaNeural-Female"), "hi-IN-MadhurNeural")
         self.assertEqual(flow_director.resolve_voice("en", "en-AU-NatashaNeural-Female"), "en-AU-NatashaNeural")
 
+    def test_flow_style_anchor_and_continuity_flag(self) -> None:
+        scenes = flow_director.resolve_storyboard(
+            topic="Mars",
+            language="en",
+            extra_opts={
+                "style_anchor": "35mm Kodak film, astronaut in white suit",
+                "storyboard": [
+                    {
+                        "narration": "Step one.",
+                        "visual_prompt": "Walking on red sand",
+                        "camera_motion": "tracking",
+                        "continue_from_prev": False,
+                    },
+                    {
+                        "narration": "Step two.",
+                        "visual_prompt": "Reaching obsidian gate",
+                        "camera_motion": "aerial",
+                        "continue_from_prev": True,
+                    },
+                ],
+            },
+            gemini_api_key="",
+        )
+        self.assertIn("35mm Kodak film", scenes[0].visual_prompt)
+        self.assertIn("Steadicam tracking shot", scenes[0].visual_prompt)
+        self.assertFalse(scenes[0].continue_from_prev)
+        self.assertTrue(scenes[1].continue_from_prev)
+        self.assertIn("aerial drone shot", scenes[1].visual_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
