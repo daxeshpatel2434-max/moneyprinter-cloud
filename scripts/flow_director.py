@@ -267,6 +267,56 @@ def direct_visual_prompts_with_gemini(
     return scenes
 
 
+def refine_action_prompts_with_gemini(
+    scenes: list[SceneSpec],
+    *,
+    api_key: str,
+) -> list[SceneSpec]:
+    """Convert casual/Hindi/Hinglish visual prompts into literal English physical action for Wan 2.2 / FLUX.
+
+    NEVER adds unrelated objects/scenes and NEVER modifies narration.
+    """
+    if not api_key or not scenes:
+        return scenes
+    payload = [
+        {
+            "index": s.index,
+            "raw_prompt": s.visual_prompt,
+            "has_reference_photo": bool(s.ugc_asset or s.continue_from_prev),
+        }
+        for s in scenes
+        if s.visual_prompt.strip()
+    ]
+    if not payload:
+        return scenes
+
+    instruction = (
+        "You convert user video prompts (which may be Hindi, Hinglish, or casual English) into exact, literal English prompts for an AI video model (Wan 2.2 / FLUX).\n"
+        "STRICT RULES:\n"
+        "1. Keep 100% of the exact subject, object, action, hand gesture, facial expression, and setting requested by the user.\n"
+        "2. Do NOT add random extra objects, people, locations, or plot twists.\n"
+        "3. If has_reference_photo is true, describe ONLY the exact physical motion, action, expression, and camera movement acting on the person/object already in the reference photo.\n"
+        "4. No on-screen text, captions, logos, or watermarks.\n"
+        f"Input: {json.dumps(payload, ensure_ascii=False)}\n"
+        'Return JSON array: [{"index": 1, "action_prompt": "...", "stock_query": "..."}]'
+    )
+    try:
+        result = _gemini_generate_json(instruction, api_key)
+        by_idx = {int(item["index"]): item for item in result if isinstance(item, dict) and "index" in item}
+        for s in scenes:
+            item = by_idx.get(s.index)
+            if item:
+                refined = str(item.get("action_prompt", "") or "").strip()
+                if refined:
+                    s.visual_prompt = refined
+                sq = str(item.get("stock_query", "") or "").strip()
+                if sq and not s.stock_query.strip():
+                    s.stock_query = sq
+    except Exception as exc:
+        print(f"Warning: Action prompt refinement skipped ({exc}); using original visual prompts.", file=sys.stderr)
+    return scenes
+
+
 def generate_storyboard_from_topic(
     *,
     topic: str,
@@ -380,6 +430,7 @@ def resolve_storyboard(
     default_dur = clamp_float(extra_opts.get("default_scene_duration"), 4.0, 1.5, 20.0)
     default_transition = str(extra_opts.get("video_transition", "fade") or "fade").strip().lower()
     style_anchor = str(extra_opts.get("style_anchor", "") or "").strip()
+    default_ugc_asset = str(extra_opts.get("default_ugc_asset", "") or "").strip()
     base_seed = clamp_int(extra_opts.get("seed"), random.randint(1000, 999999), 1, 2147483647)
 
     raw_scenes = extra_opts.get("storyboard")
@@ -406,7 +457,9 @@ def resolve_storyboard(
             vsrc = str(item.get("visual_source", default_visual_source) or default_visual_source).strip().lower()
             if vsrc not in {"ai_keyframe_i2v", "ai_keyframe_motion", "ai_direct_t2v", "stock_exact", "ugc_asset"}:
                 vsrc = default_visual_source
-            ugc_asset = str(item.get("ugc_asset", "") or "").strip()
+            ugc_asset = str(item.get("ugc_asset", "") or default_ugc_asset).strip()
+            if ugc_asset and vsrc == "ai_keyframe_i2v" and default_ugc_asset:
+                vsrc = "ugc_asset"
             cont_prev = bool(item.get("continue_from_prev", False))
             seed = clamp_int(item.get("seed"), base_seed + idx * 31, 1, 2147483647)
             if not narr and not vis and not ugc_asset:
@@ -462,7 +515,13 @@ def resolve_storyboard(
 
     # Enrich only missing visual_prompt/stock_query fields; NEVER alter narration!
     scenes = direct_visual_prompts_with_gemini(scenes, api_key=gemini_api_key, topic_context=topic.strip())
+    if bool(extra_opts.get("refine_action_prompts", True)):
+        scenes = refine_action_prompts_with_gemini(scenes, api_key=gemini_api_key)
     for s in scenes:
+        if default_ugc_asset and not s.ugc_asset:
+            s.ugc_asset = default_ugc_asset
+            if s.visual_source == "ai_keyframe_i2v":
+                s.visual_source = "ugc_asset"
         if s.camera_motion == "auto":
             s.camera_motion = ("zoom_in", "pan_right", "zoom_out", "pan_left")[(s.index - 1) % 4]
         s.visual_prompt = compile_flow_visual_prompt(s.visual_prompt, style_anchor=style_anchor, camera_motion=s.camera_motion)
