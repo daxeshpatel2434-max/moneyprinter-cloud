@@ -995,12 +995,12 @@
       </div>
       <div class="field">
         <label>
-          <span>GitHub Fine-Grained Token (Actions + Contents Read &amp; Write)</span>
+          <span>GitHub Fine-Grained Token (Repository Contents + Actions Read &amp; Write)</span>
           <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--g-blue);">Create token</a>
         </label>
         <input id="ghTokenInput" type="password" placeholder="github_pat_..." />
         <div style="font-size:11.5px;color:var(--vids-muted);margin-top:5px;">
-          Saved only in your browser. Lets 1-click upload your UGC photo and generate cloud videos.
+          Select this repository and grant <strong>Contents: Read and write</strong> and <strong>Actions: Read and write</strong>. Save the new token here; it stays in this browser. Organization tokens may also need approval.
         </div>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -1532,7 +1532,22 @@
         body: JSON.stringify({ message: `Upload ingredient ${safeName}`, content, branch: "main", ...(sha ? { sha } : {}) }),
       });
       if (!putRes.ok) {
-        throw new Error(`Photo upload failed (${putRes.status}). Make sure token has Contents: Read and write.`);
+        const responseText = await putRes.text();
+        let apiMessage = "";
+        try {
+          apiMessage = JSON.parse(responseText).message || "";
+        } catch {
+          apiMessage = responseText.slice(0, 200);
+        }
+        let guidance = "";
+        if (putRes.status === 401) {
+          guidance = "GitHub rejected this token. Replace the saved token in Cloud Setup with a valid, unexpired token, then save it.";
+        } else if (putRes.status === 403) {
+          guidance = `This token cannot write to ${owner}/${repo}. Grant it repository access and Contents: Read and write; organization approval may also be required.`;
+        } else if (putRes.status === 404) {
+          guidance = `GitHub cannot access ${owner}/${repo} or the upload path. Check that the token includes this repository and the repository name is correct.`;
+        }
+        throw new Error([`Photo upload failed (${putRes.status}).`, guidance, apiMessage].filter(Boolean).join(" "));
       }
       scenes[activeSceneIdx].ugc_asset = safeName;
       pendingLocalFile = null;
