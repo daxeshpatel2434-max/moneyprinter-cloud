@@ -146,6 +146,22 @@ class TestFlowDirector(unittest.TestCase):
         self.assertTrue(scenes[1].continue_from_prev)
         self.assertIn("aerial drone shot", scenes[1].visual_prompt)
 
+    def test_default_ugc_asset_applies_to_scenes(self) -> None:
+        scenes = flow_director.resolve_storyboard(
+            topic="Smile and wave at camera",
+            language="en",
+            extra_opts={
+                "voiceover_enabled": False,
+                "default_ugc_asset": "creator.jpg",
+                "default_scene_duration": 5.0,
+            },
+            gemini_api_key="",
+        )
+        self.assertEqual(len(scenes), 1)
+        self.assertEqual(scenes[0].ugc_asset, "creator.jpg")
+        self.assertEqual(scenes[0].visual_source, "ugc_asset")
+        self.assertIn("Smile and wave at camera", scenes[0].visual_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
