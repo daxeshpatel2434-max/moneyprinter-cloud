@@ -51,6 +51,16 @@ class TestHfAiVideo(unittest.TestCase):
         self.assertEqual(i2v[0], "zerogpu-aoti/wan2-2-fp8da-aoti-faster")
         self.assertEqual(t2v[0], "multimodalart/wan2-1-fast")
 
+    def test_read_hf_token_cleans_paste_mistakes(self) -> None:
+        import os
+        from unittest import mock
+
+        for raw in ('"hf_abc123"\n', "HF_TOKEN=hf_abc123", "Bearer hf_abc123 ", "  hf_abc123  "):
+            with mock.patch.dict(os.environ, {"HF_TOKEN": raw}):
+                self.assertEqual(hf_ai_video.read_hf_token(), "hf_abc123")
+        with mock.patch.dict(os.environ, {"HF_TOKEN": ""}):
+            self.assertIsNone(hf_ai_video.read_hf_token())
+
     def test_svd_is_opt_in_only(self) -> None:
         import os
         from unittest import mock

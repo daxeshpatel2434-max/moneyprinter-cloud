@@ -229,6 +229,27 @@ class FreeQualityTests(unittest.TestCase):
         flow_director.apply_total_duration(scenes, 10.0)
         self.assertAlmostEqual(sum(s.duration_sec for s in scenes), 10.0, places=2)
 
+    def test_distribute_action_beats(self) -> None:
+        prompt = "She stands at the door. She walks to the mirror. She turns and smiles. She waves goodbye."
+        scenes = [
+            flow_director.SceneSpec(index=i + 1, visual_prompt=prompt, continue_from_prev=i > 0)
+            for i in range(2)
+        ]
+        flow_director.distribute_action_beats(scenes)
+        self.assertTrue(scenes[0].visual_prompt.startswith("She stands at the door. She walks to the mirror."))
+        self.assertNotIn("waves goodbye", scenes[0].visual_prompt)
+        self.assertIn("She turns and smiles. She waves goodbye.", scenes[1].visual_prompt)
+
+    def test_distribute_action_beats_single_sentence(self) -> None:
+        scenes = [
+            flow_director.SceneSpec(index=i + 1, visual_prompt="A woman dances", continue_from_prev=i > 0)
+            for i in range(3)
+        ]
+        flow_director.distribute_action_beats(scenes)
+        self.assertIn("beginning", scenes[0].visual_prompt)
+        self.assertIn("middle", scenes[1].visual_prompt)
+        self.assertIn("end", scenes[2].visual_prompt)
+
     def test_rank_gemini_models_prefers_stable_flash(self) -> None:
         ranked = flow_director.rank_gemini_models([
             "gemini-3.5-flash-preview", "gemini-3.5-flash-lite", "gemini-3.5-flash",

@@ -80,6 +80,23 @@ def shorter_duration_for_quota(message: str, duration: float, min_duration: floa
 LAST_CLIP_USED_FALLBACK = False
 
 
+def read_hf_token() -> str | None:
+    """Read HF_TOKEN and strip common paste mistakes: quotes, spaces, newlines, 'Bearer ', 'HF_TOKEN='."""
+    raw = os.environ.get("HF_TOKEN", "")
+    tok = raw.strip().strip("\"'").strip()
+    for prefix in ("HF_TOKEN=", "Bearer ", "bearer "):
+        if tok.startswith(prefix):
+            tok = tok[len(prefix):].strip().strip("\"'").strip()
+    if tok != raw.strip() and tok:
+        print("Note: cleaned extra characters (quotes/prefix/spaces) from HF_TOKEN.")
+    if tok and not tok.startswith("hf_"):
+        print(
+            f"::warning::HF_TOKEN does not start with 'hf_' (length {len(tok)}). "
+            "It looks like a different kind of key; create a Hugging Face token at huggingface.co/settings/tokens."
+        )
+    return tok or None
+
+
 def check_hf_token(token: str | None) -> str:
     """Print whether HF_TOKEN is valid (whoami). Returns 'missing' | 'valid' | 'invalid' | 'unknown'."""
     if not token:
@@ -97,7 +114,10 @@ def check_hf_token(token: str | None) -> str:
         print(f"HF token OK: account={name}, pro={pro} (free accounts get a small daily ZeroGPU quota; PRO gets much more).")
         return "valid"
     except urllib.error.HTTPError as exc:
-        if exc.code in (401, 403):
+        if exc.code == 403:
+            print("HF token accepted but limited (403 on whoami); continuing - ZeroGPU may still use it.")
+            return "valid"
+        if exc.code == 401:
             print("::warning::HF_TOKEN is INVALID or expired, so ZeroGPU treats runs as anonymous. Create a new token at huggingface.co/settings/tokens and update the GitHub secret.")
             return "invalid"
         print(f"Warning: HF token check HTTP {exc.code}", file=sys.stderr)
@@ -866,7 +886,7 @@ def main(argv: list[str] | None = None) -> int:
     width, height = resolve_dimensions(args.aspect)
     duration = clamp_duration(args.duration)
     num_clips = clamp_num_clips(args.num_clips)
-    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    hf_token = read_hf_token()
     check_hf_token(hf_token)
     input_image = resolve_input_image(args.repo_root.resolve(), args.input_image)
     scene_prompts = split_scene_prompts(prompt, num_clips)
