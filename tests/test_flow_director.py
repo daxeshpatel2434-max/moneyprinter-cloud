@@ -222,6 +222,13 @@ class FreeQualityTests(unittest.TestCase):
                 flow_director._gemini_generate_json("x", "key")
         self.assertEqual(calls, ["a", "b", "c"])
 
+    def test_apply_total_duration_splits_strict_scenes(self) -> None:
+        scenes = [flow_director.SceneSpec(index=i, visual_prompt="x", duration_sec=5.0, duration_mode="strict") for i in (1, 2, 3)]
+        flow_director.apply_total_duration(scenes, 15.0)
+        self.assertEqual([s.duration_sec for s in scenes], [5.0, 5.0, 5.0])
+        flow_director.apply_total_duration(scenes, 10.0)
+        self.assertAlmostEqual(sum(s.duration_sec for s in scenes), 10.0, places=2)
+
     def test_rank_gemini_models_prefers_stable_flash(self) -> None:
         ranked = flow_director.rank_gemini_models([
             "gemini-3.5-flash-preview", "gemini-3.5-flash-lite", "gemini-3.5-flash",

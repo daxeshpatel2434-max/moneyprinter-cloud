@@ -263,6 +263,20 @@ def write_narration_with_gemini(
     return scenes
 
 
+def apply_total_duration(scenes: list["SceneSpec"], total_sec: float) -> None:
+    """Scale strict-duration scenes so the whole video lasts exactly total_sec (voiced scenes keep audio length)."""
+    if total_sec <= 0 or not scenes:
+        return
+    locked = sum(s.duration_sec for s in scenes if s.duration_mode != "strict")
+    flexible = [s for s in scenes if s.duration_mode == "strict"]
+    if not flexible:
+        return
+    budget = max(1.0, total_sec - locked)
+    each = budget / len(flexible)
+    for s in flexible:
+        s.duration_sec = round(each, 3)
+
+
 def split_text_to_scenes(text: str) -> list[str]:
     """Deterministically split a script/prompt into clean scenes without altering words."""
     raw = (text or "").strip()
@@ -1046,7 +1060,7 @@ def generate_chained_ai_clip(
     Stops early (and keeps what exists) if a segment had to fall back to plain camera motion,
     because further segments would only burn more free quota.
     """
-    if ai_mode == "keyframe_motion" or target_duration <= 4.2:
+    if ai_mode == "keyframe_motion" or target_duration <= 5.2:
         hf_ai_video.generate_scene_clip(
             prompt=prompt, width=ai_w, height=ai_h,
             duration=min(5.0, max(2.0, target_duration)),
@@ -1071,7 +1085,7 @@ def generate_chained_ai_clip(
             fallback_image=fallback_image if i == 0 else None,
         )
         clips.append(seg_out)
-        if hf_ai_video.LAST_CLIP_USED_FALLBACK or i == segments - 1:
+        if hf_ai_video.LAST_CLIP_USED_FALLBACK or hf_ai_video.QUOTA_EXHAUSTED or i == segments - 1:
             break
         image = extract_last_frame(seg_out, work_dir / f"{output_path.stem}_seg{i + 1}_last.jpg")
         if image is None:
@@ -1559,6 +1573,11 @@ def main(argv: list[str] | None = None) -> int:
     if not scenes:
         print("Error: No scenes could be resolved from prompt or storyboard.", file=sys.stderr)
         return 1
+
+    total_target = clamp_float(extra_opts.get("total_duration_sec"), 0.0, 0.0, 120.0)
+    if total_target > 0:
+        apply_total_duration(scenes, total_target)
+        print(f"Target total length: {total_target:.1f}s across {len(scenes)} scene(s).")
 
     voice = pick_voice(
         args.video_language,

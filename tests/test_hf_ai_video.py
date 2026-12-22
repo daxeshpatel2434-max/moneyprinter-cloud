@@ -51,11 +51,50 @@ class TestHfAiVideo(unittest.TestCase):
         self.assertEqual(i2v[0], "zerogpu-aoti/wan2-2-fp8da-aoti-faster")
         self.assertEqual(t2v[0], "multimodalart/wan2-1-fast")
 
-    def test_provider_chain_ends_with_real_motion_fallback(self) -> None:
-        i2v = [name for name, _ in hf_ai_video.select_provider_chain(True)]
-        self.assertEqual(i2v[-1], "wangfuyun/AnimateLCM-SVD")
-        t2v = [name for name, _ in hf_ai_video.select_provider_chain(False)]
-        self.assertNotIn("wangfuyun/AnimateLCM-SVD", t2v)
+    def test_svd_is_opt_in_only(self) -> None:
+        import os
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"HF_ALLOW_SVD": ""}):
+            names = [n for n, _ in hf_ai_video.select_provider_chain(True)]
+        self.assertNotIn("wangfuyun/AnimateLCM-SVD", names)
+        with mock.patch.dict(os.environ, {"HF_ALLOW_SVD": "1"}):
+            names = [n for n, _ in hf_ai_video.select_provider_chain(True)]
+        self.assertEqual(names[-1], "wangfuyun/AnimateLCM-SVD")
+
+    def test_shorter_duration_for_quota(self) -> None:
+        msg = "You have exceeded your ZeroGPU quota (105s requested vs. 101s left). Try again in 23:57:24."
+        self.assertEqual(hf_ai_video.shorter_duration_for_quota(msg, 5.0), 4.5)
+        low = "exceeded your ZeroGPU quota (105s requested vs. 36s left)"
+        self.assertIsNone(hf_ai_video.shorter_duration_for_quota(low, 5.0))
+        self.assertIsNone(hf_ai_video.shorter_duration_for_quota("RuntimeError", 5.0))
+
+    def test_quota_error_retries_shorter_then_stops_chain(self) -> None:
+        from unittest import mock
+
+        durations: list[float] = []
+
+        def fake_wan(**kw):
+            durations.append(kw["duration"])
+            raise RuntimeError("You have exceeded your ZeroGPU quota (105s requested vs. 101s left).")
+
+        hf_ai_video.QUOTA_EXHAUSTED = False
+        chain = [("wan", fake_wan), ("other", lambda **kw: (_ for _ in ()).throw(AssertionError("must not run")))]
+        with mock.patch.object(hf_ai_video, "select_provider_chain", return_value=chain):
+            with self.assertRaises(RuntimeError):
+                hf_ai_video.generate_single_clip(
+                    prompt="x", width=576, height=1024, duration=5.0, negative_prompt="",
+                    input_image=Path("a.png"), hf_token=None, seed=1,
+                )
+            self.assertEqual(durations, [5.0, 4.5])
+            self.assertTrue(hf_ai_video.QUOTA_EXHAUSTED)
+            with self.assertRaises(RuntimeError):
+                hf_ai_video.generate_single_clip(
+                    prompt="x", width=576, height=1024, duration=5.0, negative_prompt="",
+                    input_image=Path("a.png"), hf_token=None, seed=1,
+                )
+            self.assertEqual(len(durations), 2)
+        hf_ai_video.QUOTA_EXHAUSTED = False
 
     def test_check_hf_token_missing(self) -> None:
         self.assertEqual(hf_ai_video.check_hf_token(None), "missing")

@@ -919,6 +919,18 @@
           </select>
         </div>
         <div class="field">
+          <label>Total Video Length</label>
+          <select id="optTotal">
+            <option value="0" selected>Auto (clips x seconds)</option>
+            <option value="5">5 sec</option>
+            <option value="10">10 sec</option>
+            <option value="15">15 sec</option>
+            <option value="20">20 sec</option>
+            <option value="30">30 sec</option>
+          </select>
+          <div style="font-size:11px;color:var(--vids-muted);margin-top:4px;">Full length is generated as linked 5s AI clips. Each 5s clip uses ~105s of free Hugging Face GPU quota, so a valid HF_TOKEN matters for 10s+.</div>
+        </div>
+        <div class="field">
           <label>Camera Motion</label>
           <select id="optCamera">
             <option value="zoom_in">Dolly In</option>
@@ -1109,6 +1121,7 @@
       optAspect: document.getElementById("optAspect"),
       optClips: document.getElementById("optClips"),
       optDuration: document.getElementById("optDuration"),
+      optTotal: document.getElementById("optTotal"),
       optCamera: document.getElementById("optCamera"),
       optStyleAnchor: document.getElementById("optStyleAnchor"),
       optVoiceEnabled: document.getElementById("optVoiceEnabled"),
@@ -1288,7 +1301,7 @@
       els.optCaptions.value = els.tbCcToggle.checked ? "karaoke_highlight" : "false";
       syncInputsToUI();
     });
-    [els.optEngine, els.optClips, els.optDuration, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
+    [els.optEngine, els.optClips, els.optDuration, els.optTotal, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
       el.addEventListener("change", syncInputsToUI);
     });
 
@@ -1368,7 +1381,9 @@
       const clipsN = Math.max(scenes.length, Number(els.optClips.value) || 1);
       const dur = Number(els.optDuration.value) || 5;
       const engShort = els.optEngine.value === "stock_exact" ? "Stock" : (els.optEngine.value === "ai_direct_t2v" ? "Wan 2.1" : "Wan 2.2");
-      const pillText = `${engShort} • ${els.optAspect.value} • x${clipsN} • ${dur}s${voiceOn ? " • Voice" : ""} ▾`;
+      const totalSel = Number(els.optTotal.value) || 0;
+      const lenText = totalSel > 0 ? `${totalSel}s total` : `x${clipsN} • ${dur}s`;
+      const pillText = `${engShort} • ${els.optAspect.value} • ${lenText}${voiceOn ? " • Voice" : ""} ▾`;
       els.openClipSettingsBtn.textContent = pillText;
       els.flowSettingsBtn.textContent = pillText;
 
@@ -1586,12 +1601,20 @@
 
         const voiceOn = els.optVoiceEnabled.value === "true";
         const engine = els.optEngine.value;
-        const dur = Number(els.optDuration.value) || 5;
         const clipsRequested = Number(els.optClips.value) || 1;
         const capStyle = els.optCaptions.value;
 
+        const totalSel = Number(els.optTotal.value) || 0;
         let workingScenes = scenes.map((s) => ({ ...s }));
-        if (workingScenes.length === 1 && clipsRequested > 1) {
+        let dur = Number(els.optDuration.value) || 5;
+        if (totalSel > 0) {
+          // Split the requested length into linked clips of at most 5s (the free GPU limit per clip).
+          const n = workingScenes.length === 1 ? Math.max(1, Math.ceil(totalSel / 5)) : workingScenes.length;
+          dur = Number((totalSel / n).toFixed(2));
+          if (workingScenes.length === 1 && n > 1) {
+            workingScenes = Array.from({ length: n }, (_, i) => ({ ...workingScenes[0], continue_from_prev: i > 0 }));
+          }
+        } else if (workingScenes.length === 1 && clipsRequested > 1) {
           const base = workingScenes[0];
           workingScenes = Array.from({ length: clipsRequested }, (_, i) => ({
             ...base,
@@ -1623,6 +1646,7 @@
           visual_source: engine,
           default_ugc_asset: scenes[activeSceneIdx]?.ugc_asset || "",
           default_scene_duration: dur,
+          total_duration_sec: totalSel,
           voice_rate: Number(els.optVoiceRate.value) || 1.05,
           subtitle_style: capStyle === "false" ? "karaoke_highlight" : capStyle,
           bgm_enabled: els.optBgm.value === "true",
@@ -1663,9 +1687,14 @@
           throw new Error(`GitHub API ${res.status}: ${txt.slice(0, 160)}`);
         }
 
-        setStatus("Generating video in cloud... (usually 1–3 min)", "ok");
+        const targetSec = totalSel > 0 ? totalSel : storyboard.reduce((a, x) => a + (x.duration_sec || 5), 0);
+        const estSec = 75 + Math.ceil(targetSec / 5) * 70;
+        genCloudText = `Generating ${targetSec}s video in cloud...`;
+        genKind = "ok";
+        startGenTimer(estSec);
         startPolling(token, dispatchTime);
       } catch (err) {
+        stopGenTimer();
         setStatus(escapeHtml(err.message), "err");
         els.vidsGenerateBtn.disabled = false;
         els.flowGenerateBtn.disabled = false;
@@ -1675,6 +1704,29 @@
     els.vidsGenerateBtn.addEventListener("click", triggerGeneration);
     els.flowGenerateBtn.addEventListener("click", triggerGeneration);
 
+    let genTimer = null;
+    let genStartMs = 0;
+    let genEtaSec = 0;
+    let genCloudText = "";
+    let genKind = "warn";
+    const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+    function renderTimer() {
+      const el = Math.max(0, (Date.now() - genStartMs) / 1000);
+      const eta = genEtaSec > 0 ? ` / ~${fmtClock(Math.max(genEtaSec, el))}` : "";
+      setStatus(`${genCloudText} &nbsp;⏱ <strong>${fmtClock(el)}${eta}</strong>`, genKind);
+    }
+    function startGenTimer(estimatedSec) {
+      stopGenTimer();
+      genStartMs = Date.now();
+      genEtaSec = estimatedSec;
+      genTimer = setInterval(renderTimer, 1000);
+      renderTimer();
+    }
+    function stopGenTimer() {
+      if (genTimer) clearInterval(genTimer);
+      genTimer = null;
+    }
+
     function startPolling(token, sinceMs) {
       if (pollTimer) clearInterval(pollTimer);
       let tries = 0;
@@ -1682,6 +1734,7 @@
         tries += 1;
         if (tries > 120) {
           clearInterval(pollTimer);
+          stopGenTimer();
           els.vidsGenerateBtn.disabled = false;
           els.flowGenerateBtn.disabled = false;
           return;
@@ -1697,10 +1750,12 @@
           if (!run) return;
           if (run.status === "completed") {
             clearInterval(pollTimer);
+            stopGenTimer();
+            const tookSec = Math.round((Date.now() - genStartMs) / 1000);
             els.vidsGenerateBtn.disabled = false;
             els.flowGenerateBtn.disabled = false;
             if (run.conclusion === "success") {
-              setStatus(`Video ready! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number}</a>`, "ok");
+              setStatus(`Video ready in ${fmtClock(tookSec)}! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number}</a> &nbsp;(if parts look still/blurry, open Logs: the free GPU quota ran out)`, "ok");
               setTimeout(async () => {
                 await loadGallery(true);
               }, 1500);
@@ -1708,7 +1763,9 @@
               setStatus(`Run #${run.run_number} ${run.conclusion}. <a href="${run.html_url}" target="_blank" rel="noopener">View logs</a>`, "err");
             }
           } else {
-            setStatus(`Cloud status: <strong>${run.status}</strong> (Run #${run.run_number}) — <a href="${run.html_url}" target="_blank" rel="noopener">Logs</a>`, "warn");
+            genCloudText = `Cloud status: <strong>${run.status}</strong> (Run #${run.run_number}) — <a href="${run.html_url}" target="_blank" rel="noopener">Logs</a>`;
+            genKind = "warn";
+            renderTimer();
           }
         } catch {}
       }, 6000);
