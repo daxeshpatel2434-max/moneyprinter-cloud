@@ -21,6 +21,7 @@ import argparse
 import inspect
 import json
 import os
+import re
 import random
 import shutil
 import subprocess
@@ -49,8 +50,51 @@ LTX_DIMENSIONS = {
 }
 
 
+# Set once ZeroGPU says the (shared) daily quota is gone: every other Space draws from it too,
+# so trying them only wastes minutes and ends in blurry low-quality fallbacks.
+QUOTA_EXHAUSTED = False
+_QUOTA_RE = re.compile(r"(\d+(?:\.\d+)?)s requested vs\.? (\d+(?:\.\d+)?)s left", re.I)
+
+
+def shorter_duration_for_quota(message: str, duration: float, min_duration: float = 2.0) -> float | None:
+    """Parse 'You have exceeded your ZeroGPU quota (105s requested vs. 101s left)'.
+
+    Returns a shorter clip length (0.5s steps) that should fit the remaining quota, or None
+    when even the shortest clip would not fit.
+    """
+    m = _QUOTA_RE.search(message or "")
+    if not m:
+        return None
+    requested, left = float(m.group(1)), float(m.group(2))
+    if requested <= 0:
+        return None
+    # GPU seconds scale roughly with clip length; keep a small safety margin.
+    new = duration * max(0.0, left - 6.0) / requested
+    new = int(new * 2) / 2.0
+    if new >= min_duration and new < duration:
+        return new
+    return None
+
+
 # True when the most recent generate_scene_clip() ended on plain camera motion instead of AI motion.
 LAST_CLIP_USED_FALLBACK = False
+
+
+def read_hf_token() -> str | None:
+    """Read HF_TOKEN and strip common paste mistakes: quotes, spaces, newlines, 'Bearer ', 'HF_TOKEN='."""
+    raw = os.environ.get("HF_TOKEN", "")
+    tok = raw.strip().strip("\"'").strip()
+    for prefix in ("HF_TOKEN=", "Bearer ", "bearer "):
+        if tok.startswith(prefix):
+            tok = tok[len(prefix):].strip().strip("\"'").strip()
+    if tok != raw.strip() and tok:
+        print("Note: cleaned extra characters (quotes/prefix/spaces) from HF_TOKEN.")
+    if tok and not tok.startswith("hf_"):
+        print(
+            f"::warning::HF_TOKEN does not start with 'hf_' (length {len(tok)}). "
+            "It looks like a different kind of key; create a Hugging Face token at huggingface.co/settings/tokens."
+        )
+    return tok or None
 
 
 def check_hf_token(token: str | None) -> str:
@@ -70,7 +114,10 @@ def check_hf_token(token: str | None) -> str:
         print(f"HF token OK: account={name}, pro={pro} (free accounts get a small daily ZeroGPU quota; PRO gets much more).")
         return "valid"
     except urllib.error.HTTPError as exc:
-        if exc.code in (401, 403):
+        if exc.code == 403:
+            print("HF token accepted but limited (403 on whoami); continuing - ZeroGPU may still use it.")
+            return "valid"
+        if exc.code == 401:
             print("::warning::HF_TOKEN is INVALID or expired, so ZeroGPU treats runs as anonymous. Create a new token at huggingface.co/settings/tokens and update the GitHub secret.")
             return "invalid"
         print(f"Warning: HF token check HTTP {exc.code}", file=sys.stderr)
@@ -460,7 +507,11 @@ def select_provider_chain(has_input_image: bool) -> list[tuple[str, Any]]:
             ("zerogpu-aoti/wan2-2-fp8da-aoti-faster", run_wan22_i2v),
             ("multimodalart/wan2-1-fast", run_wan_fallback),
             ("Lightricks/ltx-video-distilled", run_ltx_video),
-            ("wangfuyun/AnimateLCM-SVD", run_animatelcm_svd),
+            *(
+                [("wangfuyun/AnimateLCM-SVD", run_animatelcm_svd)]
+                if os.environ.get("HF_ALLOW_SVD", "").strip() == "1"
+                else []
+            ),
         ]
     return [
         ("multimodalart/wan2-1-fast", run_wan_fallback),
@@ -632,26 +683,49 @@ def generate_single_clip(
     hf_token: str | None,
     seed: int,
 ) -> Path:
+    global QUOTA_EXHAUSTED
+    if QUOTA_EXHAUSTED:
+        raise RuntimeError("ZeroGPU quota already exhausted in this run; skipping remaining Spaces.")
     errors: list[str] = []
     for label, runner in select_provider_chain(input_image is not None):
-        try:
-            video_src = runner(
-                prompt=prompt,
-                width=width,
-                height=height,
-                duration=duration,
-                negative_prompt=negative_prompt,
-                input_image=input_image,
-                hf_token=hf_token,
-                seed=seed,
-            )
-            if video_src and Path(video_src).is_file():
-                return Path(video_src)
-            errors.append(f"{label} returned missing file: {video_src!r}")
-        except Exception as exc:
-            msg = f"{label} failed: {exc}"
-            print(f"Warning: {msg}", file=sys.stderr)
-            errors.append(msg)
+        attempt_duration = duration
+        for attempt in range(2):
+            try:
+                video_src = runner(
+                    prompt=prompt,
+                    width=width,
+                    height=height,
+                    duration=attempt_duration,
+                    negative_prompt=negative_prompt,
+                    input_image=input_image,
+                    hf_token=hf_token,
+                    seed=seed,
+                )
+                if video_src and Path(video_src).is_file():
+                    return Path(video_src)
+                errors.append(f"{label} returned missing file: {video_src!r}")
+                break
+            except Exception as exc:
+                text = str(exc)
+                msg = f"{label} failed: {exc}"
+                print(f"Warning: {msg}", file=sys.stderr)
+                errors.append(msg)
+                if "exceeded your zerogpu quota" in text.lower():
+                    shorter = shorter_duration_for_quota(text, attempt_duration) if attempt == 0 else None
+                    if shorter is not None:
+                        print(
+                            f"::warning::ZeroGPU quota is low; retrying {label} with a shorter {shorter:.1f}s clip "
+                            f"(instead of {attempt_duration:.1f}s)."
+                        )
+                        attempt_duration = shorter
+                        continue
+                    QUOTA_EXHAUSTED = True
+                    print(
+                        "::warning::Hugging Face ZeroGPU daily quota is used up. Remaining clips cannot be generated by AI "
+                        "until it resets (about 24h) - add a valid HF_TOKEN secret for a bigger quota."
+                    )
+                    raise RuntimeError("ZeroGPU quota exhausted:\n" + "\n".join(f"  - {e}" for e in errors))
+                break
 
     raise RuntimeError(
         "All Hugging Face ZeroGPU video Spaces failed:\n" + "\n".join(f"  - {e}" for e in errors)
@@ -812,7 +886,7 @@ def main(argv: list[str] | None = None) -> int:
     width, height = resolve_dimensions(args.aspect)
     duration = clamp_duration(args.duration)
     num_clips = clamp_num_clips(args.num_clips)
-    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    hf_token = read_hf_token()
     check_hf_token(hf_token)
     input_image = resolve_input_image(args.repo_root.resolve(), args.input_image)
     scene_prompts = split_scene_prompts(prompt, num_clips)

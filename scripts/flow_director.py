@@ -263,6 +263,61 @@ def write_narration_with_gemini(
     return scenes
 
 
+def apply_total_duration(scenes: list["SceneSpec"], total_sec: float) -> None:
+    """Scale strict-duration scenes so the whole video lasts exactly total_sec (voiced scenes keep audio length)."""
+    if total_sec <= 0 or not scenes:
+        return
+    locked = sum(s.duration_sec for s in scenes if s.duration_mode != "strict")
+    flexible = [s for s in scenes if s.duration_mode == "strict"]
+    if not flexible:
+        return
+    budget = max(1.0, total_sec - locked)
+    each = budget / len(flexible)
+    for s in flexible:
+        s.duration_sec = round(each, 3)
+
+
+_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def distribute_action_beats(scenes: list["SceneSpec"]) -> None:
+    """Spread ONE long action prompt over its linked clips.
+
+    A 5s AI clip squeezes everything described in its prompt into 5 seconds, so a 10-15s
+    prompt copied to every clip makes all the action happen in the first clip and the rest
+    become a still. Consecutive linked scenes with an identical prompt each get their own
+    share of the sentences (or a 'part i of n' cue when there are too few sentences).
+    """
+    i = 0
+    while i < len(scenes):
+        j = i + 1
+        while (
+            j < len(scenes)
+            and scenes[j].continue_from_prev
+            and scenes[j].visual_prompt.strip() == scenes[i].visual_prompt.strip()
+        ):
+            j += 1
+        n = j - i
+        prompt = scenes[i].visual_prompt.strip()
+        if n >= 2 and prompt:
+            sentences = [x.strip() for x in _SENTENCE_RE.split(prompt) if x.strip()]
+            for k in range(n):
+                if len(sentences) >= n:
+                    lo = round(k * len(sentences) / n)
+                    hi = round((k + 1) * len(sentences) / n)
+                    part = " ".join(sentences[lo:hi])
+                    ctx = sentences[0] if lo > 0 else ""
+                    text = f"{part} (Same person, same outfit and place as before; this is part {k + 1} of {n}.)" if k else part
+                    if ctx and k:
+                        text = f"{text} Context: {ctx}"
+                else:
+                    text = f"{prompt} Only show part {k + 1} of {n} of this action: " + (
+                        "the beginning." if k == 0 else "the end, completing the action." if k == n - 1 else "the middle, continuing the action."
+                    )
+                scenes[i + k].visual_prompt = text
+        i = j
+
+
 def split_text_to_scenes(text: str) -> list[str]:
     """Deterministically split a script/prompt into clean scenes without altering words."""
     raw = (text or "").strip()
@@ -1046,7 +1101,7 @@ def generate_chained_ai_clip(
     Stops early (and keeps what exists) if a segment had to fall back to plain camera motion,
     because further segments would only burn more free quota.
     """
-    if ai_mode == "keyframe_motion" or target_duration <= 4.2:
+    if ai_mode == "keyframe_motion" or target_duration <= 5.2:
         hf_ai_video.generate_scene_clip(
             prompt=prompt, width=ai_w, height=ai_h,
             duration=min(5.0, max(2.0, target_duration)),
@@ -1071,7 +1126,7 @@ def generate_chained_ai_clip(
             fallback_image=fallback_image if i == 0 else None,
         )
         clips.append(seg_out)
-        if hf_ai_video.LAST_CLIP_USED_FALLBACK or i == segments - 1:
+        if hf_ai_video.LAST_CLIP_USED_FALLBACK or hf_ai_video.QUOTA_EXHAUSTED or i == segments - 1:
             break
         image = extract_last_frame(seg_out, work_dir / f"{output_path.stem}_seg{i + 1}_last.jpg")
         if image is None:
@@ -1538,7 +1593,7 @@ def main(argv: list[str] | None = None) -> int:
         raise ValueError("extra_options must be a JSON object.")
 
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    hf_token = hf_ai_video.read_hf_token()
     hf_ai_video.check_hf_token(hf_token)
     pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
     pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
@@ -1559,6 +1614,12 @@ def main(argv: list[str] | None = None) -> int:
     if not scenes:
         print("Error: No scenes could be resolved from prompt or storyboard.", file=sys.stderr)
         return 1
+
+    distribute_action_beats(scenes)
+    total_target = clamp_float(extra_opts.get("total_duration_sec"), 0.0, 0.0, 120.0)
+    if total_target > 0:
+        apply_total_duration(scenes, total_target)
+        print(f"Target total length: {total_target:.1f}s across {len(scenes)} scene(s).")
 
     voice = pick_voice(
         args.video_language,
