@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Run video generation on Kaggle's free GPU (T4) from GitHub Actions.
+
+Flow: write kernel dir -> `kaggle kernels push` -> poll status -> `kaggle kernels output`.
+Needs KAGGLE_USERNAME and KAGGLE_KEY secrets and a phone-verified Kaggle account (GPU + internet).
+Any failure just returns fewer clips; the caller falls back to the Hugging Face chain.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+SLUG = "moneyprinter-gpu-worker"
+WORKER = Path(__file__).resolve().parent.parent / "kaggle" / "kernel_worker.py"
+RESOLUTIONS = {"9:16": (512, 896), "16:9": (896, 512), "1:1": (640, 640)}
+
+
+def build_job_payload(jobs: list[dict[str, Any]], *, model: str, aspect: str) -> dict[str, Any]:
+    width, height = RESOLUTIONS.get(aspect, RESOLUTIONS["9:16"])
+    return {"model": model, "width": width, "height": height, "jobs": jobs}
+
+
+def render_kernel_source(payload: dict[str, Any]) -> str:
+    b64 = base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")
+    return WORKER.read_text(encoding="utf-8").replace("__JOBS_B64__", b64)
+
+
+def kernel_metadata(username: str) -> dict[str, Any]:
+    return {
+        "id": f"{username}/{SLUG}",
+        "title": SLUG,
+        "code_file": "kernel.py",
+        "language": "python",
+        "kernel_type": "script",
+        "is_private": "true",
+        "enable_gpu": "true",
+        "enable_internet": "true",
+        "dataset_sources": [],
+        "competition_sources": [],
+        "kernel_sources": [],
+    }
+
+
+def parse_status(text: str) -> str:
+    """Return 'running' | 'complete' | 'error' | 'cancelled' | 'queued' from `kaggle kernels status` output."""
+    low = (text or "").lower()
+    if "complete" in low:
+        return "complete"
+    if "error" in low or "failed" in low:
+        return "error"
+    if "cancel" in low:
+        return "cancelled"
+    if "running" in low:
+        return "running"
+    return "queued"
+
+
+def _kaggle(*args: str, timeout: int = 300) -> subprocess.CompletedProcess:
+    return subprocess.run(["kaggle", *args], capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def run_kaggle_jobs(
+    jobs: list[dict[str, Any]],
+    work_dir: Path,
+    *,
+    model: str = "ltx",
+    aspect: str = "9:16",
+    timeout_min: int = 75,
+) -> dict[int, Path]:
+    """Returns {scene_index: clip_path} for every job the kernel finished."""
+    username = os.environ.get("KAGGLE_USERNAME", "").strip()
+    if not username or not os.environ.get("KAGGLE_KEY", "").strip():
+        raise RuntimeError("KAGGLE_USERNAME / KAGGLE_KEY secrets are not set.")
+    if not shutil.which("kaggle"):
+        raise RuntimeError("kaggle CLI is not installed (pip install kaggle).")
+    if not jobs:
+        return {}
+
+    kdir = work_dir / "kaggle_kernel"
+    if kdir.exists():
+        shutil.rmtree(kdir)
+    kdir.mkdir(parents=True)
+    (kdir / "kernel.py").write_text(render_kernel_source(build_job_payload(jobs, model=model, aspect=aspect)), encoding="utf-8")
+    (kdir / "kernel-metadata.json").write_text(json.dumps(kernel_metadata(username)), encoding="utf-8")
+
+    push = _kaggle("kernels", "push", "-p", str(kdir))
+    print(push.stdout.strip() or push.stderr.strip())
+    if push.returncode != 0:
+        raise RuntimeError(f"kaggle kernels push failed: {(push.stderr or push.stdout)[:300]}")
+
+    ref = f"{username}/{SLUG}"
+    deadline = time.time() + timeout_min * 60
+    last = ""
+    time.sleep(20)
+    while time.time() < deadline:
+        st = _kaggle("kernels", "status", ref, timeout=60)
+        status = parse_status(st.stdout + st.stderr)
+        if status != last:
+            print(f"Kaggle kernel status: {status} ({(st.stdout or st.stderr).strip()[:120]})")
+            last = status
+        if status in {"complete", "error", "cancelled"}:
+            break
+        time.sleep(30)
+    else:
+        raise RuntimeError(f"Kaggle kernel did not finish within {timeout_min} minutes.")
+
+    out_dir = work_dir / "kaggle_out"
+    out_dir.mkdir(exist_ok=True)
+    out = _kaggle("kernels", "output", ref, "-p", str(out_dir), timeout=900)
+    print((out.stdout or out.stderr).strip()[:300])
+    for log in out_dir.glob("*.log"):
+        tail = log.read_text(encoding="utf-8", errors="ignore")[-1500:]
+        print(f"--- Kaggle log tail ({log.name}) ---\n{tail}")
+    clips: dict[int, Path] = {}
+    for f in out_dir.glob("clip_*.mp4"):
+        m = re.match(r"clip_(\d+)\.mp4", f.name)
+        if m and f.stat().st_size > 10_000:
+            clips[int(m.group(1))] = f
+    if last != "complete" and not clips:
+        raise RuntimeError(f"Kaggle kernel ended with status '{last}' and produced no clips.")
+    return clips
+
+
+if __name__ == "__main__":
+    print("kaggle_video is a library; run scripts/flow_director.py with video_engine=kaggle.", file=sys.stderr)

@@ -36,6 +36,8 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import hf_ai_video  # noqa: E402
+import kaggle_video  # noqa: E402
+import premium_video  # noqa: E402
 
 OUTPUT_RESOLUTIONS = {
     "9:16": (1080, 1920),
@@ -1135,6 +1137,54 @@ def generate_chained_ai_clip(
     return output_path
 
 
+def engine_wants_ai(spec: "SceneSpec", repo_root: Path) -> bool:
+    """True for scenes an AI engine should render (not stock clips and not user-supplied videos)."""
+    if spec.visual_source == "stock_exact":
+        return False
+    if spec.visual_source == "ugc_asset" and spec.ugc_asset:
+        return Path(spec.ugc_asset).suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+    return True
+
+
+def scene_start_image(spec: "SceneSpec", repo_root: Path, prev_last_frame: Path | None) -> Path | None:
+    """Image a scene starts from: previous clip's last frame when linked, else the reference photo."""
+    if spec.continue_from_prev and prev_last_frame is not None:
+        return prev_last_frame
+    if spec.visual_source == "ugc_asset" and spec.ugc_asset:
+        return hf_ai_video.resolve_input_image(repo_root, spec.ugc_asset)
+    return None
+
+
+def run_kaggle_batch(prepared: list["PreparedScene"], *, repo_root: Path, aspect: str, work_dir: Path, model: str) -> dict[int, Path]:
+    """Render every AI scene in one Kaggle GPU session. Returns {scene_index: clip}; {} on failure."""
+    import base64
+
+    jobs: list[dict] = []
+    for ps in prepared:
+        spec = ps.spec
+        if not engine_wants_ai(spec, repo_root):
+            continue
+        job: dict = {
+            "index": spec.index,
+            "prompt": spec.visual_prompt,
+            "duration": round(min(8.0, max(2.0, ps.scene_duration)), 2),
+            "seed": spec.seed,
+            "continue_from_prev": bool(spec.continue_from_prev),
+        }
+        if spec.visual_source == "ugc_asset" and spec.ugc_asset and not spec.continue_from_prev:
+            img = hf_ai_video.resolve_input_image(repo_root, spec.ugc_asset)
+            if img is not None:
+                job["image_b64"] = base64.b64encode(img.read_bytes()).decode("ascii")
+        jobs.append(job)
+    try:
+        clips = kaggle_video.run_kaggle_jobs(jobs, work_dir, model=model, aspect=aspect)
+        print(f"Kaggle produced {len(clips)}/{len(jobs)} clip(s).")
+        return clips
+    except Exception as exc:
+        print(f"::warning::Kaggle engine failed ({exc}); using the free Hugging Face chain instead.")
+        return {}
+
+
 def produce_scene_video(
     prepared: PreparedScene,
     *,
@@ -1148,6 +1198,8 @@ def produce_scene_video(
     tail_pad_sec: float,
     work_dir: Path,
     prev_last_frame: Path | None = None,
+    engine: str = "hf",
+    precomputed: Path | None = None,
 ) -> Path:
     """Generate or fetch the exact visual clip for one scene and fit it to exact duration."""
     spec = prepared.spec
@@ -1158,6 +1210,34 @@ def produce_scene_video(
     source = spec.visual_source
     ken_burns_motion = spec.camera_motion if spec.camera_motion in {"zoom_in", "zoom_out", "pan_left", "pan_right", "static"} else "zoom_in"
     ai_clip = False
+
+    # --- Kaggle / premium engines (fall back to the free Hugging Face chain below on any failure) ---
+    if precomputed is not None and Path(precomputed).is_file():
+        return fit_clip_to_exact_duration(
+            Path(precomputed), fitted_clip, target_duration=prepared.scene_duration,
+            width=width, height=height, tail_pad_sec=tail_pad_sec, enhance=True,
+        )
+    if engine == "premium" and engine_wants_ai(spec, repo_root):
+        try:
+            image = scene_start_image(spec, repo_root, prev_last_frame)
+            premium_video.generate_premium_scene(
+                prompt=spec.visual_prompt,
+                first_image=image,
+                duration=prepared.scene_duration,
+                aspect=aspect,
+                negative_prompt=spec.negative_prompt,
+                work_dir=work_dir,
+                output_path=raw_clip,
+                width=width,
+                height=height,
+                merge=hf_ai_video.merge_clips_ffmpeg,
+            )
+            return fit_clip_to_exact_duration(
+                raw_clip, fitted_clip, target_duration=prepared.scene_duration,
+                width=width, height=height, tail_pad_sec=tail_pad_sec, enhance=False,
+            )
+        except Exception as exc:
+            print(f"::warning::Premium engine failed for scene {spec.index} ({exc}); using the free Hugging Face chain.")
 
     if source == "ugc_asset" and spec.ugc_asset:
         asset_path = hf_ai_video.resolve_input_image(repo_root, spec.ugc_asset)
@@ -1170,7 +1250,7 @@ def produce_scene_video(
                 ai_h=ai_h,
                 target_duration=prepared.scene_duration,
                 negative_prompt=spec.negative_prompt,
-                first_image=asset_path,
+                first_image=prev_last_frame if (spec.continue_from_prev and prev_last_frame is not None) else asset_path,
                 hf_token=hf_token,
                 seed=spec.seed,
                 ai_mode="keyframe_i2v",
@@ -1646,6 +1726,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Exact timing: audio={ps.audio_duration:.2f}s -> scene={ps.scene_duration:.2f}s")
             prepared.append(ps)
 
+        engine = str(extra_opts.get("video_engine", "hf") or "hf").strip().lower()
+        if engine not in {"hf", "kaggle", "premium"}:
+            engine = "hf"
+        print(f"Video engine: {engine}")
+        kaggle_clips: dict[int, Path] = {}
+        if engine == "kaggle":
+            kaggle_clips = run_kaggle_batch(
+                prepared,
+                repo_root=args.repo_root.resolve(),
+                aspect=args.video_aspect,
+                work_dir=work,
+                model=str(extra_opts.get("kaggle_model", "ltx") or "ltx"),
+            )
+
         prev_last_frame: Path | None = None
         for idx, ps in enumerate(prepared):
             is_last = idx == len(prepared) - 1
@@ -1663,6 +1757,8 @@ def main(argv: list[str] | None = None) -> int:
                 tail_pad_sec=pad,
                 work_dir=work,
                 prev_last_frame=prev_last_frame,
+                engine=engine,
+                precomputed=kaggle_clips.get(ps.spec.index),
             )
             if not is_last:
                 prev_last_frame = extract_last_frame(ps.video_path, work / f"scene_{ps.spec.index}_last.jpg")

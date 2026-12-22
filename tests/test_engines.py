@@ -1,0 +1,144 @@
+import base64
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import flow_director  # noqa: E402
+import kaggle_video  # noqa: E402
+import premium_video  # noqa: E402
+
+
+class PremiumTests(unittest.TestCase):
+    def test_segments(self) -> None:
+        self.assertEqual(premium_video.split_into_segments(5), ["5"])
+        self.assertEqual(premium_video.split_into_segments(10), ["10"])
+        self.assertEqual(premium_video.split_into_segments(15), ["10", "5"])
+        self.assertEqual(premium_video.split_into_segments(7), ["10"])
+        self.assertEqual(premium_video.split_into_segments(3), ["5"])
+
+    def test_requires_key(self) -> None:
+        with mock.patch.dict("os.environ", {"FAL_KEY": ""}):
+            with self.assertRaises(RuntimeError):
+                premium_video.fal_clip(
+                    prompt="x", image_path=None, seconds="5", aspect="9:16",
+                    negative_prompt="", dest=Path("x.mp4"),
+                )
+
+
+class KaggleTests(unittest.TestCase):
+    def test_kernel_source_embeds_jobs(self) -> None:
+        payload = kaggle_video.build_job_payload([{"index": 1, "prompt": "p", "duration": 5}], model="ltx", aspect="9:16")
+        src = kaggle_video.render_kernel_source(payload)
+        self.assertNotIn("__JOBS_B64__", src)
+        import re
+
+        b64 = re.search(r'b64decode\("([^"]+)"\)', src).group(1)
+        decoded = json.loads(base64.b64decode(b64))
+        self.assertEqual(decoded["width"], 512)
+        self.assertEqual(decoded["height"], 896)
+        self.assertEqual(decoded["jobs"][0]["prompt"], "p")
+        compile(src, "kernel.py", "exec")
+
+    def test_parse_status(self) -> None:
+        self.assertEqual(kaggle_video.parse_status('has status "KernelWorkerStatus.COMPLETE"'), "complete")
+        self.assertEqual(kaggle_video.parse_status('has status "KernelWorkerStatus.RUNNING"'), "running")
+        self.assertEqual(kaggle_video.parse_status('has status "KernelWorkerStatus.ERROR"'), "error")
+        self.assertEqual(kaggle_video.parse_status('has status "KernelWorkerStatus.QUEUED"'), "queued")
+
+    def test_metadata(self) -> None:
+        meta = kaggle_video.kernel_metadata("someone")
+        self.assertEqual(meta["id"], "someone/moneyprinter-gpu-worker")
+        self.assertEqual(meta["enable_gpu"], "true")
+
+    def test_missing_credentials(self) -> None:
+        with mock.patch.dict("os.environ", {"KAGGLE_USERNAME": "", "KAGGLE_KEY": ""}):
+            with self.assertRaises(RuntimeError):
+                kaggle_video.run_kaggle_jobs([{"index": 1}], Path(tempfile.gettempdir()))
+
+
+class EngineWiringTests(unittest.TestCase):
+    def test_engine_wants_ai(self) -> None:
+        root = Path(".")
+        S = flow_director.SceneSpec
+        self.assertFalse(flow_director.engine_wants_ai(S(index=1, visual_source="stock_exact"), root))
+        self.assertTrue(flow_director.engine_wants_ai(S(index=1, visual_source="ai_keyframe_i2v"), root))
+        self.assertTrue(flow_director.engine_wants_ai(S(index=1, visual_source="ugc_asset", ugc_asset="a.png"), root))
+        self.assertFalse(flow_director.engine_wants_ai(S(index=1, visual_source="ugc_asset", ugc_asset="a.mp4"), root))
+
+    def test_scene_start_image_prefers_previous_frame_when_linked(self) -> None:
+        S = flow_director.SceneSpec
+        prev = Path("prev.jpg")
+        linked = S(index=2, visual_source="ugc_asset", ugc_asset="a.png", continue_from_prev=True)
+        self.assertEqual(flow_director.scene_start_image(linked, Path("."), prev), prev)
+        with mock.patch.object(flow_director.hf_ai_video, "resolve_input_image", return_value=Path("a.png")):
+            first = S(index=1, visual_source="ugc_asset", ugc_asset="a.png")
+            self.assertEqual(flow_director.scene_start_image(first, Path("."), None), Path("a.png"))
+        self.assertIsNone(flow_director.scene_start_image(S(index=1), Path("."), None))
+
+
+@unittest.skipUnless(__import__("shutil").which("ffmpeg"), "ffmpeg required")
+class ProduceSceneEngineTests(unittest.TestCase):
+    def _make_clip(self, path: Path, seconds: float) -> None:
+        import subprocess
+
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=480x854:rate=24",
+             "-t", str(seconds), "-pix_fmt", "yuv420p", str(path)],
+            check=True,
+        )
+
+    def _prepared(self, **spec_kw):
+        spec = flow_director.SceneSpec(index=1, visual_prompt="a dancer", **spec_kw)
+        return flow_director.PreparedScene(spec=spec, audio_path=Path("none.wav"), audio_duration=0.0, scene_duration=6.0)
+
+    def _produce(self, tmp: Path, ps, **kw):
+        return flow_director.produce_scene_video(
+            ps, aspect="9:16", width=540, height=960, hf_token=None, pixabay_key="", pexels_key="",
+            repo_root=tmp, tail_pad_sec=0.0, work_dir=tmp, **kw,
+        )
+
+    def test_kaggle_precomputed_clip_is_fitted_to_scene_length(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            src = tmp / "clip_1.mp4"
+            self._make_clip(src, 4.0)
+            out = self._produce(tmp, self._prepared(), engine="kaggle", precomputed=src)
+            self.assertAlmostEqual(flow_director.probe_duration(out), 6.0, delta=0.3)
+
+    def test_premium_engine_uses_fal_clip(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            calls = []
+
+            def fake_scene(**kw):
+                calls.append(kw)
+                self._make_clip(kw["output_path"], 6.0)
+                return kw["output_path"]
+
+            with mock.patch.object(flow_director.premium_video, "generate_premium_scene", side_effect=fake_scene):
+                out = self._produce(tmp, self._prepared(), engine="premium")
+            self.assertEqual(len(calls), 1)
+            self.assertAlmostEqual(flow_director.probe_duration(out), 6.0, delta=0.3)
+
+    def test_premium_failure_falls_back_to_free_chain(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+
+            def free_chain(**kw):
+                self._make_clip(kw["output_path"], 6.0)
+                return kw["output_path"]
+
+            with mock.patch.object(flow_director.premium_video, "generate_premium_scene", side_effect=RuntimeError("no FAL_KEY")), \
+                 mock.patch.object(flow_director, "generate_chained_ai_clip", side_effect=free_chain) as chain:
+                out = self._produce(tmp, self._prepared(), engine="premium")
+            self.assertEqual(chain.call_count, 1)
+            self.assertTrue(out.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
