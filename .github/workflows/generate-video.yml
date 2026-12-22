@@ -188,6 +188,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           VIDEO_TOPIC: ${{ inputs.video_topic }}
@@ -201,7 +204,7 @@ jobs:
           BGM_ENABLED: ${{ inputs.bgm_enabled }}
           EXTRA_OPTIONS: ${{ inputs.extra_options }}
         run: |
-          pip install --quiet edge-tts gradio_client
+          pip install --quiet edge-tts gradio_client fal-client kaggle
           python3 scripts/flow_director.py \
             --repo-root "$GITHUB_WORKSPACE" \
             --video-topic "$VIDEO_TOPIC" \

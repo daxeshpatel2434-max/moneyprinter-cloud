@@ -890,6 +890,15 @@
           </select>
         </div>
         <div class="field">
+          <label>Video Engine (where it is rendered)</label>
+          <select id="optProvider">
+            <option value="hf" selected>Free: Hugging Face Wan 2.2 (daily quota)</option>
+            <option value="kaggle">Free: Kaggle GPU - LTX Video (no daily quota, experimental)</option>
+            <option value="premium">Premium: Kling 2.5 Turbo via fal.ai (best quality, paid)</option>
+          </select>
+          <div id="providerHint" style="font-size:11px;color:var(--vids-muted);margin-top:4px;"></div>
+        </div>
+        <div class="field">
           <label>Aspect Ratio</label>
           <select id="optAspect">
             <option value="9:16">9:16 (Reels / Shorts)</option>
@@ -928,7 +937,7 @@
             <option value="20">20 sec</option>
             <option value="30">30 sec</option>
           </select>
-          <div style="font-size:11px;color:var(--vids-muted);margin-top:4px;">Full length is generated as linked 5s AI clips. Each 5s clip uses ~105s of free Hugging Face GPU quota, so a valid HF_TOKEN matters for 10s+.</div>
+          <div style="font-size:11px;color:var(--vids-muted);margin-top:4px;">Full length is generated as linked clips (5s each, or 10s with the premium engine).</div>
         </div>
         <div class="field">
           <label>Camera Motion</label>
@@ -1122,6 +1131,7 @@
       optClips: document.getElementById("optClips"),
       optDuration: document.getElementById("optDuration"),
       optTotal: document.getElementById("optTotal"),
+      optProvider: document.getElementById("optProvider"),
       optCamera: document.getElementById("optCamera"),
       optStyleAnchor: document.getElementById("optStyleAnchor"),
       optVoiceEnabled: document.getElementById("optVoiceEnabled"),
@@ -1301,7 +1311,7 @@
       els.optCaptions.value = els.tbCcToggle.checked ? "karaoke_highlight" : "false";
       syncInputsToUI();
     });
-    [els.optEngine, els.optClips, els.optDuration, els.optTotal, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
+    [els.optEngine, els.optProvider, els.optClips, els.optDuration, els.optTotal, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
       el.addEventListener("change", syncInputsToUI);
     });
 
@@ -1339,7 +1349,16 @@
       return Number(sc.duration_sec || els.optDuration.value || 5);
     }
 
+    const PROVIDER_HINTS = {
+      hf: "Needs a valid HF_TOKEN secret. Each 5s clip uses ~105s of the free daily GPU quota.",
+      kaggle: "Needs KAGGLE_USERNAME and KAGGLE_KEY secrets (phone-verified Kaggle account). 480-720p, a few minutes per clip.",
+      premium: "Needs the FAL_KEY secret. Billed per second by fal.ai. Native 10s clips, realistic motion.",
+    };
+    const maxClipSec = () => (els.optProvider.value === "premium" ? 10 : 5);
+
     function syncInputsToUI() {
+      const hint = document.getElementById("providerHint");
+      if (hint) hint.textContent = PROVIDER_HINTS[els.optProvider.value] || "";
       const sc = scenes[activeSceneIdx] || scenes[0];
       els.vidsPrompt.value = sc.prompt;
       els.flowPrompt.value = sc.prompt;
@@ -1611,8 +1630,8 @@
         let workingScenes = scenes.map((s) => ({ ...s }));
         let dur = Number(els.optDuration.value) || 5;
         if (totalSel > 0) {
-          // Split the requested length into linked clips of at most 5s (the free GPU limit per clip).
-          const n = workingScenes.length === 1 ? Math.max(1, Math.ceil(totalSel / 5)) : workingScenes.length;
+          // Split the requested length into linked clips (max 5s free engines, 10s premium).
+          const n = workingScenes.length === 1 ? Math.max(1, Math.ceil(totalSel / maxClipSec())) : workingScenes.length;
           dur = Number((totalSel / n).toFixed(2));
           if (workingScenes.length === 1 && n > 1) {
             workingScenes = Array.from({ length: n }, (_, i) => ({ ...workingScenes[0], continue_from_prev: i > 0 }));
@@ -1650,6 +1669,7 @@
           default_ugc_asset: scenes[activeSceneIdx]?.ugc_asset || "",
           default_scene_duration: dur,
           total_duration_sec: totalSel,
+          video_engine: els.optProvider.value,
           voice_rate: Number(els.optVoiceRate.value) || 1.05,
           subtitle_style: capStyle === "false" ? "karaoke_highlight" : capStyle,
           bgm_enabled: els.optBgm.value === "true",
@@ -1691,7 +1711,9 @@
         }
 
         const targetSec = totalSel > 0 ? totalSel : storyboard.reduce((a, x) => a + (x.duration_sec || 5), 0);
-        const estSec = 75 + Math.ceil(targetSec / 5) * 70;
+        const estSec = els.optProvider.value === "kaggle" ? 420 + Math.ceil(targetSec / 5) * 240
+          : els.optProvider.value === "premium" ? 60 + Math.ceil(targetSec / 5) * 90
+          : 75 + Math.ceil(targetSec / 5) * 70;
         genCloudText = `Generating ${targetSec}s video in cloud...`;
         genKind = "ok";
         startGenTimer(estSec);

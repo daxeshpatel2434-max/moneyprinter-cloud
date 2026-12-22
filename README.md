@@ -27,6 +27,17 @@ Generate **Google Flow & Google Vids-style** AI videos, Reels, YouTube Shorts, a
 
 **Limits of free:** Hugging Face ZeroGPU clips are roughly 3.5s at 832x480 with a daily quota. Set `HF_TOKEN` for a larger quota. Kling/Veo-level realism, native speech and lip-sync need paid models.
 
+## Video engines (pick in the studio: "Video Engine")
+
+| Engine | Cost | Secrets (GitHub -> Settings -> Secrets -> Actions) | Notes |
+|---|---|---|---|
+| Hugging Face Wan 2.2 | free, daily GPU quota | `HF_TOKEN` (a real `hf_...` token) | ~5s clips, 480p |
+| Kaggle GPU (LTX Video) | free, ~30 GPU h/week | `KAGGLE_USERNAME`, `KAGGLE_KEY` | experimental; needs a phone-verified Kaggle account; whole video renders in one GPU session; model can be set with `"kaggle_model": "wan5b"` |
+| Premium Kling 2.5 Turbo (fal.ai) | paid per second | `FAL_KEY` | best quality, native 5s/10s clips; override models with `FAL_I2V_MODEL` / `FAL_T2V_MODEL` |
+
+If Kaggle or the premium engine fails for any reason, the scene falls back to the free Hugging Face chain and the run log shows a `::warning::`.
+Linked clips now continue from the previous clip's last frame (also when a reference photo is used) instead of restarting from the photo.
+
 ## Project Structure
 
 ```text
