@@ -78,6 +78,26 @@ PHONE_HINT = (
 )
 
 
+def _python_push_detail(kdir: Path) -> str:
+    """The CLI hides the 400 body; call the Python API once to capture the server's reason."""
+    try:
+        from kaggle.api.kaggle_api_extended import KaggleApi
+
+        api = KaggleApi()
+        api.authenticate()
+        api.kernels_push(str(kdir), None, "NvidiaTeslaT4")
+        return ""
+    except BaseException as exc:  # noqa: BLE001 - diagnostic only (authenticate() may sys.exit)
+        resp = getattr(exc, "response", None)
+        body = ""
+        if resp is not None:
+            try:
+                body = (resp.text or "")[:800]
+            except Exception:  # noqa: BLE001
+                body = ""
+        return f"{type(exc).__name__}: {str(exc)[:300]} {body}".strip()
+
+
 def push_kernel(kdir: Path) -> subprocess.CompletedProcess:
     """Push the kernel, trying GPU-accelerator variants; raise with the full server message."""
     errors: list[str] = []
@@ -90,6 +110,9 @@ def push_kernel(kdir: Path) -> subprocess.CompletedProcess:
             if "kernel push error" not in low and "400 client error" not in low and "403 client error" not in low:
                 return push
         errors.append(f"[{' '.join(extra) or 'plain'}] {text[:500]}")
+    detail = _python_push_detail(kdir)
+    if detail:
+        errors.append(f"[python-api] {detail}")
     raise RuntimeError("kaggle kernels push failed. " + PHONE_HINT + " Details: " + " | ".join(errors))
 
 
