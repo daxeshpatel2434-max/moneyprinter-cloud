@@ -162,6 +162,23 @@ def resolve_voice(language: str, requested_voice: str) -> str:
     return voice
 
 
+_LATIN_LETTERS_RE = re.compile(r"[A-Za-z]")
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+
+
+def voice_for_text(voice: str, text: str) -> str:
+    """Hindi neural voices garble Roman-script Hinglish; use the same-gender Indian-English voice.
+
+    en-IN voices read "Kaise ho aap sab" naturally, while hi-IN voices expect Devanagari.
+    """
+    if not voice.lower().startswith("hi-"):
+        return voice
+    if _DEVANAGARI_RE.search(text or "") or not _LATIN_LETTERS_RE.search(text or ""):
+        return voice
+    male = "madhur" in voice.lower()
+    return VOICES_BY_GENDER[("en", "male" if male else "female")]
+
+
 VOICES_BY_GENDER = {
     ("en", "female"): "en-IN-NeerjaNeural",
     ("en", "male"): "en-IN-PrabhatNeural",
@@ -696,6 +713,16 @@ def resolve_storyboard(
                 )
             )
 
+    # An untouched studio row (no narration, no visual prompt) would render as a pure
+    # zoom on the default photo; skip it when other scenes carry real content.
+    if any(sc.narration or sc.visual_prompt for sc in scenes):
+        kept = [sc for sc in scenes if sc.narration or sc.visual_prompt or sc.stock_query]
+        if len(kept) != len(scenes):
+            print(f"Skipping {len(scenes) - len(kept)} empty scene(s) (no narration and no visual prompt).")
+            for n, sc in enumerate(kept, start=1):
+                sc.index = n
+            scenes = kept
+
     if not scenes:
         locked_script = str(extra_opts.get("video_script", "") or "").strip()
         if locked_script or (script_locked and topic.strip()):
@@ -897,6 +924,7 @@ def prepare_scene_audio_and_timing(
         )
 
     raw_mp3 = work_dir / f"scene_{scene.index}_raw.mp3"
+    voice = voice_for_text(voice, scene.narration)
     events = asyncio.run(
         _synthesize_edge_tts(scene.narration, voice, format_edge_rate(voice_rate), raw_mp3)
     )
@@ -1213,6 +1241,7 @@ def produce_scene_video(
 
     # --- Kaggle / premium engines (fall back to the free Hugging Face chain below on any failure) ---
     if precomputed is not None and Path(precomputed).is_file():
+        hf_ai_video.AI_CLIPS += 1
         return fit_clip_to_exact_duration(
             Path(precomputed), fitted_clip, target_duration=prepared.scene_duration,
             width=width, height=height, tail_pad_sec=tail_pad_sec, enhance=True,
@@ -1232,6 +1261,7 @@ def produce_scene_video(
                 height=height,
                 merge=hf_ai_video.merge_clips_ffmpeg,
             )
+            hf_ai_video.AI_CLIPS += 1
             return fit_clip_to_exact_duration(
                 raw_clip, fitted_clip, target_duration=prepared.scene_duration,
                 width=width, height=height, tail_pad_sec=tail_pad_sec, enhance=False,
@@ -1802,6 +1832,20 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     total_dur = sum(ps.scene_duration for ps in prepared)
+    if (
+        hf_ai_video.AI_CLIPS == 0
+        and hf_ai_video.STILL_CLIPS > 0
+        and not bool(extra_opts.get("allow_still_fallback", False))
+    ):
+        wait = f" Free ZeroGPU quota resets in about {hf_ai_video.RETRY_HINT} (h:mm:ss)." if hf_ai_video.RETRY_HINT else ""
+        print(
+            "::error::No real AI motion was generated: every clip would be only a zoom on the photo."
+            + wait
+            + " Retry later, add HF PRO, or choose the Premium (Kling) engine. "
+            "Set allow_still_fallback=true in options to publish such a video anyway.",
+            file=sys.stderr,
+        )
+        return 1
     size_mb = args.output_file.stat().st_size / (1024 * 1024)
     print(f"\nRendered FlowStudio video: {args.output_file} ({len(prepared)} scenes, {total_dur:.2f}s, {size_mb:.2f} MB)")
 

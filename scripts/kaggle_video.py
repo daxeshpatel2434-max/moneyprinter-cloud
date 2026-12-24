@@ -67,6 +67,32 @@ def _kaggle(*args: str, timeout: int = 300) -> subprocess.CompletedProcess:
     return subprocess.run(["kaggle", *args], capture_output=True, text=True, timeout=timeout, check=False)
 
 
+PUSH_ATTEMPTS: list[list[str]] = [
+    ["--accelerator", "NvidiaTeslaT4"],  # kaggle CLI 2.x: GPU must be requested explicitly
+    [],  # older CLI / servers that only read enable_gpu from the metadata
+]
+
+PHONE_HINT = (
+    "Kaggle only allows GPU + internet for phone-verified accounts. Check "
+    "https://www.kaggle.com/settings -> Phone Verification, then re-run."
+)
+
+
+def push_kernel(kdir: Path) -> subprocess.CompletedProcess:
+    """Push the kernel, trying GPU-accelerator variants; raise with the full server message."""
+    errors: list[str] = []
+    for extra in PUSH_ATTEMPTS:
+        push = _kaggle("kernels", "push", "-p", str(kdir), *extra)
+        text = (push.stdout.strip() + "\n" + push.stderr.strip()).strip()
+        print(text[:600])
+        if push.returncode == 0:
+            low = text.lower()
+            if "kernel push error" not in low and "400 client error" not in low and "403 client error" not in low:
+                return push
+        errors.append(f"[{' '.join(extra) or 'plain'}] {text[:500]}")
+    raise RuntimeError("kaggle kernels push failed. " + PHONE_HINT + " Details: " + " | ".join(errors))
+
+
 def run_kaggle_jobs(
     jobs: list[dict[str, Any]],
     work_dir: Path,
@@ -91,10 +117,7 @@ def run_kaggle_jobs(
     (kdir / "kernel.py").write_text(render_kernel_source(build_job_payload(jobs, model=model, aspect=aspect)), encoding="utf-8")
     (kdir / "kernel-metadata.json").write_text(json.dumps(kernel_metadata(username)), encoding="utf-8")
 
-    push = _kaggle("kernels", "push", "-p", str(kdir))
-    print(push.stdout.strip() or push.stderr.strip())
-    if push.returncode != 0:
-        raise RuntimeError(f"kaggle kernels push failed: {(push.stderr or push.stdout)[:300]}")
+    push = push_kernel(kdir)
 
     ref = f"{username}/{SLUG}"
     deadline = time.time() + timeout_min * 60

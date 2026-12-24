@@ -142,3 +142,46 @@ class ProduceSceneEngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_voice_for_text_hinglish_uses_indian_english_voice():
+    from scripts import flow_director as fd
+
+    assert fd.voice_for_text("hi-IN-SwaraNeural", "Kaise ho aap sab?") == "en-IN-NeerjaNeural"
+    assert fd.voice_for_text("hi-IN-MadhurNeural", "Hello guys") == "en-IN-PrabhatNeural"
+    assert fd.voice_for_text("hi-IN-SwaraNeural", "\u0915\u0948\u0938\u0947 \u0939\u094b") == "hi-IN-SwaraNeural"
+    assert fd.voice_for_text("en-IN-NeerjaNeural", "Hello") == "en-IN-NeerjaNeural"
+
+
+def test_kaggle_push_tries_accelerator_then_plain(monkeypatch, tmp_path):
+    from scripts import kaggle_video as kv
+    import subprocess
+
+    calls = []
+
+    def fake(*args, timeout=300):
+        calls.append(args)
+        if "--accelerator" in args:
+            return subprocess.CompletedProcess(args, 1, "", "400 Client Error: Bad Request")
+        return subprocess.CompletedProcess(args, 0, "Kernel version 1 successfully pushed", "")
+
+    monkeypatch.setattr(kv, "_kaggle", fake)
+    assert kv.push_kernel(tmp_path).returncode == 0
+    assert len(calls) == 2
+
+
+def test_kaggle_push_failure_mentions_phone_verification(monkeypatch, tmp_path):
+    from scripts import kaggle_video as kv
+    import subprocess, pytest
+
+    monkeypatch.setattr(kv, "_kaggle", lambda *a, timeout=300: subprocess.CompletedProcess(a, 1, "", "400 Client Error"))
+    with pytest.raises(RuntimeError, match="phone"):
+        kv.push_kernel(tmp_path)
+
+
+def test_retry_hint_parsed_from_quota_message():
+    from scripts import hf_ai_video as hv
+
+    hv.RETRY_HINT = ""
+    hv.note_retry_hint("You have exceeded your free ZeroGPU quota (105s requested vs. 54s left). Try again in 0:32:43.")
+    assert hv.RETRY_HINT == "0:32:43"

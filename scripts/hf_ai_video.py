@@ -78,6 +78,17 @@ def shorter_duration_for_quota(message: str, duration: float, min_duration: floa
 
 # True when the most recent generate_scene_clip() ended on plain camera motion instead of AI motion.
 LAST_CLIP_USED_FALLBACK = False
+AI_CLIPS = 0  # clips with real AI motion (any engine)
+STILL_CLIPS = 0  # clips that are only camera motion on a still image
+RETRY_HINT = ""  # e.g. "0:32:43" parsed from a ZeroGPU quota message
+_RETRY_RE = re.compile(r"try again in\s+([0-9]+:[0-9]{2}:[0-9]{2})", re.I)
+
+
+def note_retry_hint(message: str) -> None:
+    global RETRY_HINT
+    m = _RETRY_RE.search(message or "")
+    if m:
+        RETRY_HINT = m.group(1)
 
 
 def read_hf_token() -> str | None:
@@ -755,7 +766,7 @@ def generate_scene_clip(
     - ``keyframe_motion``: FLUX.1-schnell keyframe -> smooth FFmpeg Ken Burns motion.
     - ``direct_t2v``: Direct Wan 2.1 / LTX Text-to-Video (falls back to keyframe if T2V fails).
     """
-    global LAST_CLIP_USED_FALLBACK
+    global LAST_CLIP_USED_FALLBACK, AI_CLIPS, STILL_CLIPS
     LAST_CLIP_USED_FALLBACK = False
     grounded_prompt = build_grounded_visual_prompt(prompt)
     mode = (ai_mode or "keyframe_i2v").strip().lower()
@@ -839,13 +850,16 @@ def generate_scene_clip(
         )
         output_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, output_path)
+        AI_CLIPS += 1
         return output_path
     except Exception as exc:
+        note_retry_hint(str(exc))
         print(
             f"Warning: I2V Spaces unavailable ({exc}); animating exact AI keyframe with smooth camera motion.",
             file=sys.stderr,
         )
         LAST_CLIP_USED_FALLBACK = True
+        STILL_CLIPS += 1
         print(
             "::warning::AI video quota/Space failed, so this clip is ONLY camera motion on a still image "
             "(Ken Burns). Set HF_TOKEN secret and retry later for real AI motion."
