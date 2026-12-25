@@ -1653,8 +1653,12 @@
 
       const flux4k = els.optProvider.value === "flux4k";
       const fluxPrompt = scenes.map((s) => s.prompt.trim()).filter(Boolean).join(", ");
-      if (flux4k && (!fluxPrompt || pendingLocalFile || scenes.some((s) => s.ugc_asset))) {
-        setStatus("Flux + Wan 4K works from a text prompt only: type a prompt and remove the reference photo.", "err");
+      if (flux4k && !fluxPrompt) {
+        setStatus("Flux + Wan 4K needs a text prompt. Type what the video should show.", "err");
+        return;
+      }
+      if (flux4k && (pendingLocalFile || scenes.some((s) => s.ugc_asset))
+          && !confirm("Flux + Wan 4K does not use the reference photo yet. Make the video from your text prompt only?")) {
         return;
       }
 
@@ -1663,7 +1667,7 @@
       els.flowGenerateBtn.disabled = true;
 
       try {
-        await autoUploadPhotoIfPending(token);
+        if (!flux4k) await autoUploadPhotoIfPending(token);
 
         const voiceOn = els.optVoiceEnabled.value === "true";
         const engine = els.optEngine.value;
