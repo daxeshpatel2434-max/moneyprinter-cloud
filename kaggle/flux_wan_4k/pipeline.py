@@ -158,38 +158,55 @@ def encode(frame_paths, target):
 
 
 def upscale_4k(frame_paths, weights, out_dir, tile=512, pad=16):
-    """One frame at a time, tiled, so neither VRAM nor RAM grows with clip length."""
+    """Tiled, half precision, one worker per GPU. Frames go to disk, so memory stays flat."""
+    from concurrent.futures import ThreadPoolExecutor
+
     import numpy as np
     import torch
     from PIL import Image, ImageOps
     from spandrel import ModelLoader
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = ModelLoader().load_from_file(weights).eval().to(device)
-    s = model.scale
+    gpus = torch.cuda.device_count()
+    devices = [f"cuda:{i}" for i in range(gpus)] or ["cpu"]
     os.makedirs(out_dir, exist_ok=True)
-    done = []
-    for n, path in enumerate(frame_paths):
-        img = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32) / 255.0
-        x = torch.from_numpy(img.copy()).permute(2, 0, 1)[None].to(device)
-        _, _, h, w = x.shape
-        big = torch.zeros(3, h * s, w * s)
-        for top in range(0, h, tile):
-            for left in range(0, w, tile):
-                y0, x0 = max(top - pad, 0), max(left - pad, 0)
-                y1, x1 = min(top + tile + pad, h), min(left + tile + pad, w)
-                with torch.inference_mode():
-                    out = model(x[:, :, y0:y1, x0:x1])[0].clamp(0, 1).cpu()
-                th, tw = min(tile, h - top) * s, min(tile, w - left) * s
-                oy, ox = (top - y0) * s, (left - x0) * s
-                big[:, top * s:top * s + th, left * s:left * s + tw] = out[:, oy:oy + th, ox:ox + tw]
-        frame = Image.fromarray((big.permute(1, 2, 0).numpy() * 255).round().astype("uint8"))
-        # fill 3840x2160 and centre-crop the small aspect-ratio difference
-        frame = ImageOps.fit(frame, (3840, 2160), Image.LANCZOS)
-        done.append(f"{out_dir}/{n:05d}.png")
-        frame.save(done[-1], compress_level=1)
-        if n % 10 == 0:
-            print(f"upscaled {n + 1}/{len(frame_paths)}", flush=True)
+    done = [f"{out_dir}/{n:05d}.png" for n in range(len(frame_paths))]
+
+    def worker(slot):
+        device = devices[slot]
+        desc = ModelLoader().load_from_file(weights).eval().to(device)
+        half = device != "cpu" and desc.supports_half
+        if half:
+            desc.half()
+        s = desc.scale
+        print(f"upscaler on {device} ({torch.cuda.get_device_name(slot) if gpus else 'CPU'}), fp16={half}", flush=True)
+        for n in range(slot, len(frame_paths), len(devices)):
+            start = time.time()
+            img = np.array(Image.open(frame_paths[n]).convert("RGB"))
+            x = torch.from_numpy(img).to(device).permute(2, 0, 1)[None]
+            x = (x.half() if half else x.float()) / 255.0
+            _, _, h, w = x.shape
+            big = torch.zeros(3, h * s, w * s, dtype=torch.uint8, device=device)
+            for top in range(0, h, tile):
+                for left in range(0, w, tile):
+                    y0, x0 = max(top - pad, 0), max(left - pad, 0)
+                    y1, x1 = min(top + tile + pad, h), min(left + tile + pad, w)
+                    with torch.inference_mode():
+                        out = desc(x[:, :, y0:y1, x0:x1])[0].float().clamp(0, 1)
+                    th, tw = min(tile, h - top) * s, min(tile, w - left) * s
+                    oy, ox = (top - y0) * s, (left - x0) * s
+                    big[:, top * s:top * s + th, left * s:left * s + tw] = (
+                        out[:, oy:oy + th, ox:ox + tw] * 255).round().to(torch.uint8)
+            frame = Image.fromarray(big.permute(1, 2, 0).cpu().numpy())
+            gpu_s = time.time() - start
+            # fill 3840x2160 and centre-crop the small aspect-ratio difference
+            ImageOps.fit(frame, (3840, 2160), Image.BICUBIC).save(done[n], compress_level=1)
+            if n % 10 < len(devices):
+                print(f"frame {n + 1}/{len(frame_paths)}: model {gpu_s:.1f}s, total {time.time() - start:.1f}s", flush=True)
+
+    start = time.time()
+    with ThreadPoolExecutor(len(devices)) as pool:
+        list(pool.map(worker, range(len(devices))))
+    print(f"upscale finished in {(time.time() - start) / 60:.1f} min", flush=True)
     return done
 
 
