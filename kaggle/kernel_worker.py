@@ -32,14 +32,15 @@ OUT = "/kaggle/working"
 # 16fps with 81 frames = 5.06s of real AI motion using ~3x less attention VRAM than 121f@24fps.
 # flow_director motion-interpolates 16fps -> smooth 24fps 1080x1920.
 FPS = 16 if MODEL == "ltx" else 24
-NEGATIVE = "worst quality, blurry, jittery, distorted, deformed face, extra limbs, watermark, text"
+NEGATIVE = "worst quality, blurry, jittery, distorted, deformed face, melting face, morphing, duplicate person, heavy smoke, fog, haze, motion blur, extra limbs, watermark, text"
 
 
 def frames_for(seconds):
     # LTX and Wan both want 8k+1 / 4k+1 frame counts.
     if MODEL == "ltx":
+        # 65 frames @ 16fps = 4.06s keeps faces crisp and prevents late-clip drift/morphing on T4.
         raw = int(round(seconds * FPS / 8)) * 8 + 1
-        return max(41, min(81, raw))
+        return max(41, min(65, raw))
     raw = int(round(seconds * FPS / 8)) * 8 + 1
     return max(49, min(121, raw))
 
@@ -106,7 +107,7 @@ def run_one(t2v, i2v, job, image):
     print(f"  generating {n} frames @ {W}x{H} ({n / FPS:.2f}s @ {FPS}fps)...")
     kwargs = dict(
         prompt=job["prompt"], negative_prompt=NEGATIVE, width=W, height=H,
-        num_frames=n, num_inference_steps=30,
+        num_frames=n, num_inference_steps=32,
         generator=torch.Generator("cpu").manual_seed(int(job.get("seed", 0))),
     )
     if MODEL == "wan5b":
@@ -114,10 +115,10 @@ def run_one(t2v, i2v, job, image):
             kwargs["image"] = image
         frames = t2v(**kwargs, guidance_scale=5.0).frames[0]
     elif image is not None:
-        kwargs["guidance_scale"] = 3.0
+        kwargs["guidance_scale"] = 3.5
         frames = i2v(image=image, **kwargs).frames[0]
     else:
-        kwargs["guidance_scale"] = 3.0
+        kwargs["guidance_scale"] = 3.5
         frames = t2v(**kwargs).frames[0]
     return frames
 
