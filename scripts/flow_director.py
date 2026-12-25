@@ -46,7 +46,7 @@ OUTPUT_RESOLUTIONS = {
 }
 
 DEFAULT_VOICES = {
-    "en": "en-AU-NatashaNeural-Female",
+    "en": "en-IN-NeerjaNeural",
     "hi": "hi-IN-MadhurNeural",
 }
 
@@ -178,6 +178,13 @@ def voice_for_text(voice: str, text: str) -> str:
     male = "madhur" in voice.lower()
     return VOICES_BY_GENDER[("en", "male" if male else "female")]
 
+
+# Cleans up TTS: remove rumble/hiss, even out loudness so speech is clear and not harsh.
+VOICE_POLISH_FILTER = (
+    "highpass=f=70,lowpass=f=11000,"
+    "acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=2,"
+    "loudnorm=I=-16:TP=-1.5:LRA=11"
+)
 
 VOICES_BY_GENDER = {
     ("en", "female"): "en-IN-NeerjaNeural",
@@ -965,7 +972,7 @@ def prepare_scene_audio_and_timing(
     subprocess.run(
         [
             ffmpeg, "-y", "-i", str(raw_mp3),
-            "-af", f"apad,atrim=0:{scene_dur:.4f},asetpts=PTS-STARTPTS",
+            "-af", f"{VOICE_POLISH_FILTER},apad,atrim=0:{scene_dur:.4f},asetpts=PTS-STARTPTS",
             "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le",
             str(wav_path),
         ],

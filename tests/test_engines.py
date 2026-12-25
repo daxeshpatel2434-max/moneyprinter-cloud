@@ -185,3 +185,27 @@ def test_retry_hint_parsed_from_quota_message():
     hv.RETRY_HINT = ""
     hv.note_retry_hint("You have exceeded your free ZeroGPU quota (105s requested vs. 54s left). Try again in 0:32:43.")
     assert hv.RETRY_HINT == "0:32:43"
+
+
+def test_default_voice_is_valid_edge_tts_name():
+    from scripts import flow_director as fd
+
+    for lang in ("en", "hi"):
+        v = fd.resolve_voice(lang, "")
+        assert not v.endswith("-Female") and not v.endswith("-Male")
+    assert fd.pick_voice("en", "", "auto", "Chintu and Diya at the table") == "en-IN-NeerjaNeural"
+
+
+def test_voice_polish_filter_runs_in_ffmpeg(tmp_path):
+    import shutil, subprocess
+    from scripts import flow_director as fd
+
+    if not shutil.which("ffmpeg"):
+        return
+    out = tmp_path / "o.wav"
+    r = subprocess.run(
+        ["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=f=220:d=2", "-af",
+         f"{fd.VOICE_POLISH_FILTER},apad,atrim=0:3,asetpts=PTS-STARTPTS", "-ar", "44100", "-ac", "2", str(out)],
+        capture_output=True,
+    )
+    assert r.returncode == 0 and out.stat().st_size > 1000

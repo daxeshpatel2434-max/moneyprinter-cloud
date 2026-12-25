@@ -784,7 +784,6 @@
             <button type="button" class="ai-mode-btn active" data-aimode="create">✨ Create</button>
             <button type="button" class="ai-mode-btn" data-aimode="edit">✏️ Edit</button>
             <button type="button" class="ai-mode-btn" data-aimode="animate">🎞️ Animate</button>
-            <button type="button" class="ai-mode-btn" data-aimode="extend">➕ Extend</button>
           </div>
 
           <textarea id="vidsPrompt" class="prompt-box" placeholder="Describe your video. You can add ingredients such as brand images, characters and more."></textarea>
@@ -894,7 +893,6 @@
           <select id="optProvider">
             <option value="hf" selected>Free: Hugging Face Wan 2.2 (daily quota)</option>
             <option value="kaggle">Free: Kaggle GPU - LTX Video (no daily quota, experimental)</option>
-            <option value="premium">Premium: Kling 2.5 Turbo via fal.ai (best quality, paid)</option>
           </select>
           <div id="providerHint" style="font-size:11px;color:var(--vids-muted);margin-top:4px;"></div>
         </div>
@@ -909,7 +907,7 @@
       </div>
 
       <div class="grid-3">
-        <div class="field">
+        <div class="field" style="display:none">
           <label>Clips / Extend</label>
           <select id="optClips">
             <option value="1">x1 clip</option>
@@ -918,7 +916,7 @@
             <option value="4">x4 linked</option>
           </select>
         </div>
-        <div class="field">
+        <div class="field" style="display:none">
           <label>Seconds / Clip</label>
           <select id="optDuration">
             <option value="3">3s</option>
@@ -928,20 +926,21 @@
           </select>
         </div>
         <div class="field">
-          <label>Total Video Length</label>
+          <label>Video Length</label>
           <select id="optTotal">
-            <option value="0" selected>Auto (clips x seconds)</option>
             <option value="5">5 sec</option>
-            <option value="10">10 sec</option>
+            <option value="8">8 sec</option>
+            <option value="10" selected>10 sec</option>
             <option value="15">15 sec</option>
             <option value="20">20 sec</option>
             <option value="30">30 sec</option>
           </select>
-          <div style="font-size:11px;color:var(--vids-muted);margin-top:4px;">Full length is generated as linked clips (5s each, or 10s with the premium engine).</div>
+          <div style="font-size:11px;color:var(--vids-muted);margin-top:4px;">The video is generated at exactly this length, one continuous shot made of linked AI clips.</div>
         </div>
-        <div class="field">
+        <div class="field" style="display:none">
           <label>Camera Motion</label>
           <select id="optCamera">
+            <option value="auto" selected>Auto (from script)</option>
             <option value="zoom_in">Dolly In</option>
             <option value="tracking">Tracking Shot</option>
             <option value="pan_right">Pan Right</option>
@@ -953,7 +952,7 @@
         </div>
       </div>
 
-      <div class="field">
+      <div class="field" style="display:none">
         <label>Style / Character Consistency Lock (optional)</label>
         <input id="optStyleAnchor" type="text" placeholder="e.g. Photorealistic 35mm cinema, natural warm daylight" />
       </div>
