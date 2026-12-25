@@ -893,6 +893,7 @@
           <select id="optProvider">
             <option value="hf" selected>Free: Hugging Face Wan 2.2 (daily quota)</option>
             <option value="kaggle">Free: Kaggle GPU - LTX Video (no daily quota, experimental)</option>
+            <option value="flux4k">Kaggle GPU - Flux + Wan 2.2, 4K output (about 35 min)</option>
           </select>
           <div id="providerHint" style="font-size:11px;color:var(--vids-muted);margin-top:4px;"></div>
         </div>
@@ -1353,7 +1354,7 @@
       els.optCaptions.value = els.tbCcToggle.checked ? "karaoke_highlight" : "false";
       syncInputsToUI();
     });
-    [els.optEngine, els.optProvider, els.optClips, els.optDuration, els.optTotal, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
+    [els.optEngine, els.optProvider, els.optAspect, els.optClips, els.optDuration, els.optTotal, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
       el.addEventListener("change", syncInputsToUI);
     });
 
@@ -1394,6 +1395,7 @@
     const PROVIDER_HINTS = {
       hf: "Needs a valid HF_TOKEN secret. Each 5s clip uses ~105s of the free daily GPU quota.",
       kaggle: "Needs KAGGLE_USERNAME and KAGGLE_KEY secrets (phone-verified Kaggle account). 480-720p, a few minutes per clip.",
+      flux4k: "Flux photo, then Wan 2.2 video, then 4K. Fixed 3.4s silent clip. Uses your Kaggle weekly GPU quota. Only the prompt and aspect ratio apply.",
       premium: "Needs the FAL_KEY secret. Billed per second by fal.ai. Native 10s clips, realistic motion.",
     };
     const maxClipSec = () => (els.optProvider.value === "premium" ? 10 : 5);
@@ -1446,7 +1448,7 @@
       const lenText = totalSel > 0 ? `${totalSel}s total` : `x${clipsN} • ${dur}s`;
       const pillText = `${engShort} • ${els.optAspect.value} • ${lenText}${voiceOn ? " • Voice" : ""} ▾`;
       els.openClipSettingsBtn.textContent = pillText;
-      els.flowSettingsBtn.textContent = pillText;
+      els.flowSettingsBtn.textContent = els.optProvider.value === "flux4k" ? `Flux + Wan 4K • ${els.optAspect.value} • 3.4s ▾` : pillText;
 
       renderRepoChips();
       renderTimeline();
@@ -1649,6 +1651,13 @@
         return;
       }
 
+      const flux4k = els.optProvider.value === "flux4k";
+      const fluxPrompt = scenes.map((s) => s.prompt.trim()).filter(Boolean).join(", ");
+      if (flux4k && (!fluxPrompt || pendingLocalFile || scenes.some((s) => s.ugc_asset))) {
+        setStatus("Flux + Wan 4K works from a text prompt only: type a prompt and remove the reference photo.", "err");
+        return;
+      }
+
       generationBusy = true;
       els.vidsGenerateBtn.disabled = true;
       els.flowGenerateBtn.disabled = true;
@@ -1725,10 +1734,14 @@
           extra_options: JSON.stringify(extra),
         };
 
+        const workflowFile = flux4k ? "flux-wan-4k.yml" : WORKFLOW_FILE;
+        const payload = flux4k
+          ? { photo_prompt: fluxPrompt, aspect: els.optAspect.value }
+          : inputs;
         setStatus("Starting AI video generation on GitHub Cloud...", "warn");
         const dispatchTime = Date.now() - 5000;
         const res = await fetch(
-          `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`,
+          `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${workflowFile}/dispatches`,
           {
             method: "POST",
             headers: {
@@ -1737,7 +1750,7 @@
               "X-GitHub-Api-Version": "2022-11-28",
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({ ref: "main", inputs }),
+            body: JSON.stringify({ ref: "main", inputs: payload }),
           }
         );
         if (res.status !== 204) {
@@ -1746,13 +1759,14 @@
         }
 
         const targetSec = totalSel > 0 ? totalSel : storyboard.reduce((a, x) => a + (x.duration_sec || 5), 0);
-        const estSec = els.optProvider.value === "kaggle" ? 420 + Math.ceil(targetSec / 5) * 240
+        const estSec = flux4k ? 2100
+          : els.optProvider.value === "kaggle" ? 420 + Math.ceil(targetSec / 5) * 240
           : els.optProvider.value === "premium" ? 60 + Math.ceil(targetSec / 5) * 90
           : 75 + Math.ceil(targetSec / 5) * 70;
-        genCloudText = `Generating ${targetSec}s video in cloud...`;
+        genCloudText = flux4k ? "Generating 4K video on Kaggle..." : `Generating ${targetSec}s video in cloud...`;
         genKind = "ok";
         startGenTimer(estSec);
-        startPolling(token, dispatchTime);
+        startPolling(token, dispatchTime, workflowFile);
       } catch (err) {
         stopGenTimer();
         setStatus(escapeHtml(err.message), "err");
@@ -1787,12 +1801,12 @@
       genTimer = null;
     }
 
-    function startPolling(token, sinceMs) {
+    function startPolling(token, sinceMs, workflowFile) {
       if (pollTimer) clearInterval(pollTimer);
       let tries = 0;
       pollTimer = setInterval(async () => {
         tries += 1;
-        if (tries > 120) {
+        if (tries > (workflowFile === WORKFLOW_FILE ? 120 : 1800)) {
           clearInterval(pollTimer);
           stopGenTimer();
           generationBusy = false; els.vidsGenerateBtn.disabled = false;
@@ -1801,7 +1815,7 @@
         }
         try {
           const res = await fetch(
-            `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=5`,
+            `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${workflowFile}/runs?per_page=5`,
             { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` } }
           );
           if (!res.ok) return;
@@ -1815,7 +1829,7 @@
             generationBusy = false; els.vidsGenerateBtn.disabled = false;
             els.flowGenerateBtn.disabled = false;
             if (run.conclusion === "success") {
-              setStatus(`Video ready in ${fmtClock(tookSec)}! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number}</a> &nbsp;(if parts look still/blurry, open Logs: the free GPU quota ran out)`, "ok");
+              setStatus(`Video ready in ${fmtClock(tookSec)}! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number}</a> ${workflowFile === WORKFLOW_FILE ? "&nbsp;(if parts look still/blurry, open Logs: the free GPU quota ran out)" : ""}`, "ok");
               setTimeout(async () => {
                 await loadGallery(true);
               }, 1500);
@@ -1847,7 +1861,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const releases = await res.json();
         const videos = releases
-          .map((r) => ({ release: r, asset: (r.assets || []).find((a) => a.name.endsWith(".mp4")) }))
+          .map((r) => ({ release: r, asset: (r.assets || []).find((a) => a.name === "video_4k.mp4") || (r.assets || []).find((a) => a.name.endsWith(".mp4")) }))
           .filter((x) => x.asset);
 
         if (autoLoadNewest && videos.length) {
