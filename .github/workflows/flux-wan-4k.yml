@@ -2,9 +2,17 @@ name: Flux + Wan 2.2 4K (Kaggle)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [flux-wan-4k]
-    paths: ["kaggle/flux_wan_4k/pipeline.py", ".github/workflows/flux-wan-4k.yml"]
+    inputs:
+      photo_prompt:
+        description: "What the video should show (blank = prompt in pipeline.py)"
+        required: false
+        type: string
+      aspect:
+        description: "Aspect ratio"
+        required: false
+        type: choice
+        default: "16:9"
+        options: ["16:9", "9:16", "1:1"]
 
 permissions:
   contents: write
@@ -27,6 +35,8 @@ jobs:
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          PHOTO_PROMPT: ${{ inputs.photo_prompt }}
+          ASPECT: ${{ inputs.aspect }}
         run: python3 scripts/run_flux_wan_4k.py
       - uses: actions/upload-artifact@v4
         if: always()

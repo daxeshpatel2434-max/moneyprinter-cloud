@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Push kaggle/flux_wan_4k/pipeline.py to Kaggle, wait, and download the videos into ./output."""
+import base64
 import json
 import os
 import shutil
@@ -17,7 +18,12 @@ SLUG = "flux-wan-4k"
 def main() -> int:
     user = os.environ["KAGGLE_USERNAME"].strip()
     kdir = Path(tempfile.mkdtemp())
-    shutil.copy(ROOT / "kaggle" / "flux_wan_4k" / "pipeline.py", kdir / "kernel.py")
+    source = (ROOT / "kaggle" / "flux_wan_4k" / "pipeline.py").read_text(encoding="utf-8")
+    given = {"photo_prompt": os.environ.get("PHOTO_PROMPT", "").strip(), "aspect": os.environ.get("ASPECT", "").strip()}
+    if any(given.values()):
+        blob = base64.b64encode(json.dumps(given).encode()).decode()
+        source = source.replace('OVERRIDES = ""', f'OVERRIDES = "{blob}"', 1)
+    (kdir / "kernel.py").write_text(source, encoding="utf-8")
     (kdir / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{user}/{SLUG}", "title": SLUG, "code_file": "kernel.py", "language": "python",
         "kernel_type": "script", "is_private": "true", "enable_gpu": "true", "enable_internet": "true",

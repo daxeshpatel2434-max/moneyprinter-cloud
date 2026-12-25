@@ -19,11 +19,25 @@ MOTION_PROMPT = ("She slowly turns her head toward the camera and smiles, her sa
                  "gently in the breeze, river water shimmers, slow cinematic push-in")
 NEGATIVE = "blurry, low quality, distorted face, extra fingers, watermark, text, static"
 SEED = 42
-WIDTH, HEIGHT = 1280, 704   # generate small, upscale afterwards
 FRAMES = 81                 # must be 4n+1; 81 frames at 24 fps = 3.4 s
 FPS = 24
 STEPS = 20
+ASPECT = "16:9"             # "16:9", "9:16" or "1:1"
 # ------------------------------------------
+
+OVERRIDES = ""  # filled in by scripts/run_flux_wan_4k.py
+if OVERRIDES:
+    import base64
+    given = json.loads(base64.b64decode(OVERRIDES))
+    PHOTO_PROMPT = given.get("photo_prompt") or PHOTO_PROMPT
+    if given.get("photo_prompt"):
+        MOTION_PROMPT = PHOTO_PROMPT + ", natural smooth motion, slow cinematic camera push-in"
+    ASPECT = given.get("aspect") or ASPECT
+(WIDTH, HEIGHT), OUT_SIZE = {
+    "16:9": ((1280, 704), (3840, 2160)),
+    "9:16": ((704, 1280), (2160, 3840)),
+    "1:1": ((960, 960), (2160, 2160)),
+}[ASPECT]
 
 COMFY_COMMIT = "9d14e3326bcb3e7ada2afbd12ec6d19cd92c9935"
 ROOT = "/tmp/flux_wan"                  # large scratch disk, not saved as output
@@ -198,8 +212,8 @@ def upscale_4k(frame_paths, weights, out_dir, tile=512, pad=16):
                         out[:, oy:oy + th, ox:ox + tw] * 255).round().to(torch.uint8)
             frame = Image.fromarray(big.permute(1, 2, 0).cpu().numpy())
             gpu_s = time.time() - start
-            # fill 3840x2160 and centre-crop the small aspect-ratio difference
-            ImageOps.fit(frame, (3840, 2160), Image.BICUBIC).save(done[n], compress_level=1)
+            # fill the 4K frame and centre-crop the small aspect-ratio difference
+            ImageOps.fit(frame, OUT_SIZE, Image.BICUBIC).save(done[n], compress_level=1)
             if n % 10 < len(devices):
                 print(f"frame {n + 1}/{len(frame_paths)}: model {gpu_s:.1f}s, total {time.time() - start:.1f}s", flush=True)
 
