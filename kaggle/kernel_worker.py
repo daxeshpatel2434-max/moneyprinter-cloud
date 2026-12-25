@@ -28,7 +28,28 @@ NEGATIVE = "worst quality, blurry, jittery, distorted, deformed face, extra limb
 
 def frames_for(seconds):
     # LTX and Wan both want 8k+1 / 4k+1 frame counts.
-    return int(round(seconds * FPS / 8)) * 8 + 1
+    # Cap at 121 frames (~5.0s @ 24fps) so T4 16GB VRAM renders cleanly without OOM.
+    raw = int(round(seconds * FPS / 8)) * 8 + 1
+    return max(49, min(121, raw))
+
+
+def _enable_low_vram(pipe):
+    for fn_name in ("enable_model_cpu_offload",):
+        fn = getattr(pipe, fn_name, None)
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+    vae = getattr(pipe, "vae", None)
+    if vae is not None:
+        for fn_name in ("enable_tiling", "enable_slicing"):
+            fn = getattr(vae, fn_name, None)
+            if callable(fn):
+                try:
+                    fn()
+                except Exception:
+                    pass
 
 
 def load_pipes():
@@ -36,14 +57,21 @@ def load_pipes():
         from diffusers import WanPipeline
 
         pipe = WanPipeline.from_pretrained("Wan-AI/Wan2.2-TI2V-5B-Diffusers", torch_dtype=torch.bfloat16)
-        pipe.enable_model_cpu_offload()
+        _enable_low_vram(pipe)
         return pipe, pipe
     from diffusers import LTXImageToVideoPipeline, LTXPipeline
 
+    need_t2v = any(not (j.get("image_b64") or j.get("continue_from_prev")) for j in PAYLOAD["jobs"])
+    need_i2v = any(bool(j.get("image_b64") or j.get("continue_from_prev")) for j in PAYLOAD["jobs"])
+    if need_i2v and not need_t2v:
+        i2v = LTXImageToVideoPipeline.from_pretrained("Lightricks/LTX-Video", torch_dtype=torch.bfloat16)
+        _enable_low_vram(i2v)
+        return None, i2v
     t2v = LTXPipeline.from_pretrained("Lightricks/LTX-Video", torch_dtype=torch.bfloat16)
-    t2v.enable_model_cpu_offload()
-    i2v = LTXImageToVideoPipeline.from_pipe(t2v)
-    i2v.enable_model_cpu_offload()
+    _enable_low_vram(t2v)
+    i2v = LTXImageToVideoPipeline.from_pipe(t2v) if need_i2v else None
+    if i2v is not None:
+        _enable_low_vram(i2v)
     return t2v, i2v
 
 

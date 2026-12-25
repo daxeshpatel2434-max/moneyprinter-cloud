@@ -1185,9 +1185,10 @@ def scene_start_image(spec: "SceneSpec", repo_root: Path, prev_last_frame: Path 
 
 def run_kaggle_batch(prepared: list["PreparedScene"], *, repo_root: Path, aspect: str, work_dir: Path, model: str) -> dict[int, Path]:
     """Render every AI scene in one Kaggle GPU session. Returns {scene_index: clip}; {} on failure."""
-    import base64
-
+    width, height = kaggle_video.RESOLUTIONS.get(aspect, kaggle_video.RESOLUTIONS["9:16"])
     jobs: list[dict] = []
+    ai_count = sum(1 for ps in prepared if engine_wants_ai(ps.spec, repo_root))
+    per_image_budget = max(35_000, min(110_000, 480_000 // max(1, ai_count)))
     for ps in prepared:
         spec = ps.spec
         if not engine_wants_ai(spec, repo_root):
@@ -1202,7 +1203,9 @@ def run_kaggle_batch(prepared: list["PreparedScene"], *, repo_root: Path, aspect
         if spec.visual_source == "ugc_asset" and spec.ugc_asset and not spec.continue_from_prev:
             img = hf_ai_video.resolve_input_image(repo_root, spec.ugc_asset)
             if img is not None:
-                job["image_b64"] = base64.b64encode(img.read_bytes()).decode("ascii")
+                job["image_b64"] = kaggle_video.encode_image_for_kaggle(
+                    img, width=width, height=height, max_bytes=per_image_budget
+                )
         jobs.append(job)
     try:
         clips = kaggle_video.run_kaggle_jobs(jobs, work_dir, model=model, aspect=aspect)

@@ -204,7 +204,7 @@ jobs:
           BGM_ENABLED: ${{ inputs.bgm_enabled }}
           EXTRA_OPTIONS: ${{ inputs.extra_options }}
         run: |
-          pip install --quiet edge-tts gradio_client fal-client kaggle
+          pip install --quiet edge-tts gradio_client fal-client kaggle pillow
           python3 scripts/flow_director.py \
             --repo-root "$GITHUB_WORKSPACE" \
             --video-topic "$VIDEO_TOPIC" \

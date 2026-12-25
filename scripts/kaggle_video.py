@@ -23,6 +23,27 @@ WORKER = Path(__file__).resolve().parent.parent / "kaggle" / "kernel_worker.py"
 RESOLUTIONS = {"9:16": (512, 896), "16:9": (896, 512), "1:1": (640, 640)}
 
 
+def encode_image_for_kaggle(img_path: Path, *, width: int = 512, height: int = 896, max_bytes: int = 120_000) -> str:
+    """Resize and JPEG-compress a reference frame so embedded jobs stay well under Kaggle's 1 MB kernel limit."""
+    raw = img_path.read_bytes()
+    try:
+        import io
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(raw)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            im = ImageOps.fit(im, (width, height), method=Image.Resampling.LANCZOS)
+            for quality in (82, 72, 62, 52, 42):
+                buf = io.BytesIO()
+                im.save(buf, format="JPEG", quality=quality, optimize=True)
+                data = buf.getvalue()
+                if len(data) <= max_bytes:
+                    return base64.b64encode(data).decode("ascii")
+            return base64.b64encode(data).decode("ascii")
+    except Exception:
+        return base64.b64encode(raw).decode("ascii")
+
+
 def build_job_payload(jobs: list[dict[str, Any]], *, model: str, aspect: str) -> dict[str, Any]:
     width, height = RESOLUTIONS.get(aspect, RESOLUTIONS["9:16"])
     return {"model": model, "width": width, "height": height, "jobs": jobs}
@@ -137,10 +158,15 @@ def run_kaggle_jobs(
     if kdir.exists():
         shutil.rmtree(kdir)
     kdir.mkdir(parents=True)
-    (kdir / "kernel.py").write_text(render_kernel_source(build_job_payload(jobs, model=model, aspect=aspect)), encoding="utf-8")
+    source = render_kernel_source(build_job_payload(jobs, model=model, aspect=aspect))
+    size_bytes = len(source.encode("utf-8"))
+    print(f"Kaggle kernel source size: {size_bytes / 1024:.1f} KB (limit: 1024 KB)")
+    if size_bytes >= 980_000:
+        raise RuntimeError(f"Kaggle kernel source too large ({size_bytes} bytes >= 980000); compress reference images further.")
+    (kdir / "kernel.py").write_text(source, encoding="utf-8")
     (kdir / "kernel-metadata.json").write_text(json.dumps(kernel_metadata(username)), encoding="utf-8")
 
-    push = push_kernel(kdir)
+    push_kernel(kdir)
 
     ref = f"{username}/{SLUG}"
     deadline = time.time() + timeout_min * 60
@@ -163,8 +189,11 @@ def run_kaggle_jobs(
     out = _kaggle("kernels", "output", ref, "-p", str(out_dir), timeout=900)
     print((out.stdout or out.stderr).strip()[:300])
     for log in out_dir.glob("*.log"):
-        tail = log.read_text(encoding="utf-8", errors="ignore")[-1500:]
+        tail = log.read_text(encoding="utf-8", errors="ignore")[-2500:]
         print(f"--- Kaggle log tail ({log.name}) ---\n{tail}")
+    for errf in sorted(out_dir.glob("error_*.txt")):
+        tail = errf.read_text(encoding="utf-8", errors="ignore")[-1500:]
+        print(f"--- Kaggle job error ({errf.name}) ---\n{tail}")
     clips: dict[int, Path] = {}
     for f in out_dir.glob("clip_*.mp4"):
         m = re.match(r"clip_(\d+)\.mp4", f.name)

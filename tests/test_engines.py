@@ -60,6 +60,23 @@ class KaggleTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 kaggle_video.run_kaggle_jobs([{"index": 1}], Path(tempfile.gettempdir()))
 
+    def test_encode_image_for_kaggle_compresses_under_limit(self) -> None:
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("pillow required")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "big.png"
+            Image.new("RGB", (1080, 1920), color=(220, 120, 40)).save(p, format="PNG")
+            encoded = kaggle_video.encode_image_for_kaggle(p, width=512, height=896, max_bytes=90_000)
+            decoded = base64.b64decode(encoded)
+            self.assertLessEqual(len(decoded), 90_000)
+            payload = kaggle_video.build_job_payload(
+                [{"index": i, "prompt": "p", "duration": 5, "image_b64": encoded} for i in range(1, 5)],
+                model="ltx", aspect="9:16",
+            )
+            self.assertLess(len(kaggle_video.render_kernel_source(payload).encode("utf-8")), 900_000)
+
 
 class EngineWiringTests(unittest.TestCase):
     def test_engine_wants_ai(self) -> None:
