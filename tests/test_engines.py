@@ -39,8 +39,8 @@ class KaggleTests(unittest.TestCase):
 
         b64 = re.search(r'b64decode\("([^"]+)"\)', src).group(1)
         decoded = json.loads(base64.b64decode(b64))
-        self.assertEqual(decoded["width"], 512)
-        self.assertEqual(decoded["height"], 896)
+        self.assertEqual(decoded["width"], 480)
+        self.assertEqual(decoded["height"], 832)
         self.assertEqual(decoded["jobs"][0]["prompt"], "p")
         compile(src, "kernel.py", "exec")
 

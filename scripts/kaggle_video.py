@@ -20,7 +20,7 @@ from typing import Any
 
 SLUG = "moneyprinter-gpu-worker"
 WORKER = Path(__file__).resolve().parent.parent / "kaggle" / "kernel_worker.py"
-RESOLUTIONS = {"9:16": (512, 896), "16:9": (896, 512), "1:1": (640, 640)}
+RESOLUTIONS = {"9:16": (480, 832), "16:9": (832, 480), "1:1": (576, 576)}
 
 
 def encode_image_for_kaggle(img_path: Path, *, width: int = 512, height: int = 896, max_bytes: int = 120_000) -> str:
