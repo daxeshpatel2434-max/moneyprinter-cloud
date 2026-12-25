@@ -23,6 +23,15 @@ FRAMES = 81                 # must be 4n+1; 81 frames at 24 fps = 3.4 s
 FPS = 24
 STEPS = 20
 ASPECT = "16:9"             # "16:9", "9:16" or "1:1"
+PHOTO_URL = ""              # your own photo as the first frame (skips Flux)
+# Photo mode animates a real picture, so it only offers these fixed, gentle motions (no free prompt).
+PHOTO_MOTION = "push_in"
+PHOTO_MOTIONS = {
+    "push_in": "the subject stays still and natural, slow cinematic camera push-in",
+    "smile": "the subject gently smiles and blinks, subtle natural head movement, camera holds steady",
+    "breeze": "a light breeze moves hair and fabric softly, soft natural light, camera holds steady",
+    "pan": "the subject stays still and natural, slow smooth camera pan to the side",
+}
 # ------------------------------------------
 
 OVERRIDES = ""  # filled in by scripts/run_flux_wan_4k.py
@@ -33,6 +42,11 @@ if OVERRIDES:
     if given.get("photo_prompt"):
         MOTION_PROMPT = PHOTO_PROMPT + ", natural smooth motion, slow cinematic camera push-in"
     ASPECT = given.get("aspect") or ASPECT
+    PHOTO_URL = given.get("photo_url") or PHOTO_URL
+    PHOTO_MOTION = given.get("motion") or PHOTO_MOTION
+if PHOTO_URL:
+    MOTION_PROMPT = PHOTO_MOTIONS[PHOTO_MOTION]
+    NEGATIVE += ", nudity, undressing, revealing clothing, violence"
 (WIDTH, HEIGHT), OUT_SIZE = {
     "16:9": ((1280, 704), (3840, 2160)),
     "9:16": ((704, 1280), (2160, 3840)),
@@ -77,6 +91,8 @@ def setup():
         sh("git", "-C", COMFY, "checkout", "-q", COMFY_COMMIT)
     sh(sys.executable, "-m", "pip", "install", "-q", "-r", f"{COMFY}/requirements.txt")
     for rel, urls in MODELS.items():
+        if PHOTO_URL and rel.startswith("checkpoints/"):
+            continue                      # Flux is not needed for your own photo
         if not os.path.exists(f"{COMFY}/models/{rel}"):
             fetch(urls[0], f"{COMFY}/models/{rel}")
 
@@ -162,6 +178,15 @@ def wan_graph():
     }
 
 
+def use_photo(target):
+    """Download the reference photo, turn it upright and crop it to the video shape."""
+    from PIL import Image, ImageOps
+
+    fetch(PHOTO_URL, f"{ROOT}/reference")
+    img = ImageOps.exif_transpose(Image.open(f"{ROOT}/reference")).convert("RGB")
+    ImageOps.fit(img, (WIDTH, HEIGHT), Image.LANCZOS, centering=(0.5, 0.35)).save(target)
+
+
 def encode(frame_paths, target):
     lst = f"{ROOT}/frames.txt"
     with open(lst, "w") as f:
@@ -245,10 +270,12 @@ def main():
     upscaler = get_upscaler()
     server = start_server()
     try:
-        photo = run_graph(flux_graph())[0]
-        shutil.copy(photo, f"{OUT}/photo.png")
-        shutil.copy(photo, f"{COMFY}/input/photo.png")
-        api("/free", {"unload_models": True, "free_memory": True})
+        if PHOTO_URL:
+            use_photo(f"{COMFY}/input/photo.png")
+        else:
+            shutil.copy(run_graph(flux_graph())[0], f"{COMFY}/input/photo.png")
+            api("/free", {"unload_models": True, "free_memory": True})
+        shutil.copy(f"{COMFY}/input/photo.png", f"{OUT}/photo.png")
         frames = run_graph(wan_graph())
         encode(frames, f"{OUT}/video_720p.mp4")
     except Exception:

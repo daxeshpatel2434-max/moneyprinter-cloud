@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -20,6 +21,13 @@ def main() -> int:
     kdir = Path(tempfile.mkdtemp())
     source = (ROOT / "kaggle" / "flux_wan_4k" / "pipeline.py").read_text(encoding="utf-8")
     given = {"photo_prompt": os.environ.get("PHOTO_PROMPT", "").strip(), "aspect": os.environ.get("ASPECT", "").strip()}
+    photo = os.environ.get("REF_PHOTO", "").strip()
+    if photo:
+        if not re.fullmatch(r"[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)", photo, re.IGNORECASE):
+            raise SystemExit(f"Reference photo must be a jpg, png or webp file name from assets/ugc/, got: {photo}")
+        given["photo_url"] = (f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/"
+                              f"{os.environ['GITHUB_SHA']}/assets/ugc/{photo}")
+        given["motion"] = os.environ.get("MOTION", "").strip() or "push_in"
     if any(given.values()):
         blob = base64.b64encode(json.dumps(given).encode()).decode()
         source = source.replace('OVERRIDES = ""', f'OVERRIDES = "{blob}"', 1)

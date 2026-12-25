@@ -13,6 +13,16 @@ on:
         type: choice
         default: "16:9"
         options: ["16:9", "9:16", "1:1"]
+      ref_photo:
+        description: "Photo file name in assets/ugc/ (blank = make the picture with Flux)"
+        required: false
+        type: string
+      motion:
+        description: "Motion for your own photo"
+        required: false
+        type: choice
+        default: "push_in"
+        options: ["push_in", "smile", "breeze", "pan"]
 
 permissions:
   contents: write
@@ -37,6 +47,8 @@ jobs:
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
           PHOTO_PROMPT: ${{ inputs.photo_prompt }}
           ASPECT: ${{ inputs.aspect }}
+          REF_PHOTO: ${{ inputs.ref_photo }}
+          MOTION: ${{ inputs.motion }}
         run: python3 scripts/run_flux_wan_4k.py
       - uses: actions/upload-artifact@v4
         if: always()

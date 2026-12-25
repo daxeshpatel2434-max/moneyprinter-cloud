@@ -897,6 +897,15 @@
           </select>
           <div id="providerHint" style="font-size:11px;color:var(--vids-muted);margin-top:4px;"></div>
         </div>
+        <div class="field hidden" id="photoMotionField">
+          <label>Photo Motion (for your reference photo)</label>
+          <select id="optPhotoMotion">
+            <option value="push_in">Slow camera zoom in</option>
+            <option value="smile">Gentle smile and blink</option>
+            <option value="breeze">Breeze in hair and clothes</option>
+            <option value="pan">Slow camera pan</option>
+          </select>
+        </div>
         <div class="field">
           <label>Aspect Ratio</label>
           <select id="optAspect">
@@ -1395,7 +1404,7 @@
     const PROVIDER_HINTS = {
       hf: "Needs a valid HF_TOKEN secret. Each 5s clip uses ~105s of the free daily GPU quota.",
       kaggle: "Needs KAGGLE_USERNAME and KAGGLE_KEY secrets (phone-verified Kaggle account). 480-720p, a few minutes per clip.",
-      flux4k: "Flux photo, then Wan 2.2 video, then 4K. Fixed 3.4s silent clip. Uses your Kaggle weekly GPU quota. Only the prompt and aspect ratio apply.",
+      flux4k: "Fixed 3.4s silent 4K clip, uses your Kaggle weekly GPU quota. Without a photo: video from your prompt. With a photo: your photo moves using Photo Motion (the prompt is not used).",
       premium: "Needs the FAL_KEY secret. Billed per second by fal.ai. Native 10s clips, realistic motion.",
     };
     const maxClipSec = () => (els.optProvider.value === "premium" ? 10 : 5);
@@ -1403,6 +1412,7 @@
     function syncInputsToUI() {
       const hint = document.getElementById("providerHint");
       if (hint) hint.textContent = PROVIDER_HINTS[els.optProvider.value] || "";
+      document.getElementById("photoMotionField").classList.toggle("hidden", els.optProvider.value !== "flux4k");
       const sc = scenes[activeSceneIdx] || scenes[0];
       els.vidsPrompt.value = sc.prompt;
       els.flowPrompt.value = sc.prompt;
@@ -1653,12 +1663,14 @@
 
       const flux4k = els.optProvider.value === "flux4k";
       const fluxPrompt = scenes.map((s) => s.prompt.trim()).filter(Boolean).join(", ");
-      if (flux4k && !fluxPrompt) {
-        setStatus("Flux + Wan 4K needs a text prompt. Type what the video should show.", "err");
+      const fluxAsset = scenes[activeSceneIdx]?.ugc_asset || scenes.find((s) => s.ugc_asset)?.ugc_asset || "";
+      const fluxPhoto = pendingLocalFile ? pendingLocalFile.name : fluxAsset;
+      if (flux4k && !fluxPrompt && !fluxPhoto) {
+        setStatus("Type a prompt or attach a photo first.", "err");
         return;
       }
-      if (flux4k && (pendingLocalFile || scenes.some((s) => s.ugc_asset))
-          && !confirm("Flux + Wan 4K does not use the reference photo yet. Make the video from your text prompt only?")) {
+      if (flux4k && fluxPhoto && !/\.(jpg|jpeg|png|webp)$/i.test(fluxPhoto)) {
+        setStatus("Flux + Wan 4K needs a JPG, PNG or WEBP photo as reference.", "err");
         return;
       }
 
@@ -1667,7 +1679,7 @@
       els.flowGenerateBtn.disabled = true;
 
       try {
-        if (!flux4k) await autoUploadPhotoIfPending(token);
+        const uploaded = await autoUploadPhotoIfPending(token);
 
         const voiceOn = els.optVoiceEnabled.value === "true";
         const engine = els.optEngine.value;
@@ -1740,7 +1752,9 @@
 
         const workflowFile = flux4k ? "flux-wan-4k.yml" : WORKFLOW_FILE;
         const payload = flux4k
-          ? { photo_prompt: fluxPrompt, aspect: els.optAspect.value }
+          ? (fluxPhoto
+              ? { ref_photo: uploaded || fluxAsset, motion: document.getElementById("optPhotoMotion").value, aspect: els.optAspect.value }
+              : { photo_prompt: fluxPrompt, aspect: els.optAspect.value })
           : inputs;
         setStatus("Starting AI video generation on GitHub Cloud...", "warn");
         const dispatchTime = Date.now() - 5000;
