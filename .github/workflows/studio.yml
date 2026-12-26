@@ -13,6 +13,7 @@ on:
       aspect: {type: choice, default: "9:16", options: ["9:16", "16:9", "1:1"]}
       tag: {type: string, required: false, description: "Release to upscale, e.g. studio-3"}
       quality: {type: choice, default: best, options: [best, fast]}
+      file: {type: string, required: false, description: "Uploaded video in assets/ugc/ to upscale"}
       request_id: {type: string, required: false}
 
 permissions:
@@ -44,6 +45,7 @@ jobs:
           STUDIO_MOTION2: ${{ inputs.motion2 }}
           STUDIO_ASPECT: ${{ inputs.aspect }}
           STUDIO_QUALITY: ${{ inputs.quality }}
+          STUDIO_FILE: ${{ inputs.file }}
           STUDIO_TAG: ${{ inputs.tag }}
           STUDIO_SEED: ${{ github.run_number }}
         run: python3 scripts/run_studio.py
@@ -53,8 +55,13 @@ jobs:
           MODE: ${{ inputs.mode }}
           TAG: ${{ inputs.tag }}
           PROMPT: ${{ inputs.prompt }}
+          FILE: ${{ inputs.file }}
         run: |
-          if [ "$MODE" = upscale ]; then
+          if [ "$MODE" = upscale ] && [ -n "$FILE" ]; then
+            cp "assets/ugc/$FILE" output/video.mp4
+            gh release create "studio-${{ github.run_number }}" output/video.mp4 output/video_4k.mp4 \
+              --title "Ad 4K upscale" --notes "Upscaled from $FILE" --target "${{ github.sha }}"
+          elif [ "$MODE" = upscale ]; then
             gh release upload "$TAG" output/video_4k.mp4 --clobber
           else
             gh release create "studio-${{ github.run_number }}" output/video.mp4 output/poster.jpg \

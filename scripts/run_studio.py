@@ -27,6 +27,12 @@ def build_config(env) -> dict:
         cfg["photo_url"] = f"https://raw.githubusercontent.com/{repo}/{env['GITHUB_SHA']}/assets/ugc/{photo}"
     if cfg["mode"] == "upscale":
         tag = env.get("STUDIO_TAG", "").strip()
+        name = env.get("STUDIO_FILE", "").strip()
+        if name:
+            if not re.fullmatch(r"ad-\d+\.mp4", name):
+                raise SystemExit(f"Upload name must look like ad-123.mp4: {name!r}")
+            cfg["video_url"] = f"https://raw.githubusercontent.com/{repo}/{env['GITHUB_SHA']}/assets/ugc/{name}"
+            return cfg
         if not re.fullmatch(r"studio-\d+", tag):
             raise SystemExit(f"Upscale needs a release tag like studio-3, got: {tag!r}")
         cfg["video_url"] = f"https://github.com/{repo}/releases/download/{tag}/video.mp4"

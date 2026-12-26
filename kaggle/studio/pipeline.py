@@ -67,6 +67,8 @@ MODELS = {
         f"{HF}/Comfy-Org/frame_interpolation/resolve/main/frame_interpolation/rife_v4.26.safetensors",
 }
 UPSCALER_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth"
+FAST_UPSCALER_URL = ("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/"
+                     "realesr-general-x4v3.pth")
 START = time.time()
 
 
@@ -281,6 +283,7 @@ def get_upscaler():
 def run_upscale():
     from PIL import Image
 
+    sh(sys.executable, "-m", "pip", "install", "-q", "spandrel")
     fetch(CFG["video_url"], f"{ROOT}/source.mp4")
     os.makedirs(f"{ROOT}/src", exist_ok=True)
     sh("ffmpeg", "-y", "-loglevel", "error", "-i", f"{ROOT}/source.mp4", "-start_number", "0",
@@ -290,8 +293,12 @@ def run_upscale():
                             "stream=r_frame_rate", "-of", "csv=p=0", f"{ROOT}/source.mp4"],
                            capture_output=True, text=True, check=True)
     w, h = Image.open(frames[0]).size
-    upscale(frames, get_upscaler(), f"{ROOT}/up", (w * 2, h * 2))
-    encode(f"{ROOT}/up", probe.stdout.strip().strip(","), f"{OUT}/video_4k.mp4")
+    k = 3840 / max(w, h)            # long side becomes 3840
+    fetch(FAST_UPSCALER_URL, f"{ROOT}/upscale/general.pth")
+    upscale(frames, f"{ROOT}/upscale/general.pth", f"{ROOT}/up", (round(w * k / 2) * 2, round(h * k / 2) * 2))
+    encode(f"{ROOT}/up", probe.stdout.strip().strip(","), f"{ROOT}/silent.mp4")
+    sh("ffmpeg", "-y", "-loglevel", "error", "-i", f"{ROOT}/silent.mp4", "-i", f"{ROOT}/source.mp4",
+       "-map", "0:v:0", "-map", "1:a?", "-c", "copy", f"{OUT}/video_4k.mp4")
 
 
 def prepare_start(source, width, height, name):
