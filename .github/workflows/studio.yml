@@ -12,6 +12,7 @@ on:
       motion2: {type: string, required: false, description: "Photo motion 2"}
       aspect: {type: choice, default: "9:16", options: ["9:16", "16:9", "1:1"]}
       tag: {type: string, required: false, description: "Release to upscale, e.g. studio-3"}
+      quality: {type: choice, default: best, options: [best, fast]}
       request_id: {type: string, required: false}
 
 permissions:
@@ -42,6 +43,7 @@ jobs:
           STUDIO_MOTION: ${{ inputs.motion }}
           STUDIO_MOTION2: ${{ inputs.motion2 }}
           STUDIO_ASPECT: ${{ inputs.aspect }}
+          STUDIO_QUALITY: ${{ inputs.quality }}
           STUDIO_TAG: ${{ inputs.tag }}
           STUDIO_SEED: ${{ github.run_number }}
         run: python3 scripts/run_studio.py

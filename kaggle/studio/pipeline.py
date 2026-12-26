@@ -25,6 +25,7 @@ DEFAULTS = {
     "aspect": "16:9",
     "video_url": "",        # upscale mode
     "seed": 42,
+    "quality": "best",      # "best" (6 steps) or "fast" (4 steps, about half the render time)
 }
 CFG = dict(DEFAULTS)
 if CONFIG:
@@ -161,7 +162,7 @@ def flux_graph(width, height):
 
 
 def wan_graph(start_image, prompt, width, height, seed, prefix):
-    """6 steps: 2 without the speed LoRA (keeps real motion), then 4 with it."""
+    """best: 6 steps, the first 2 without the speed LoRA (more motion). fast: 4 steps, all with it."""
     g = {
         "clip": node("CLIPLoader", clip_name="umt5_xxl_fp8_e4m3fn_scaled.safetensors", type="wan"),
         "vae": node("VAELoader", vae_name="wan_2.1_vae.safetensors"),
@@ -179,12 +180,16 @@ def wan_graph(start_image, prompt, width, height, seed, prefix):
         g[f"shift_{n}"] = node("ModelSamplingSD3", model=[f"lora_{n}", 0], shift=5.0)
     g["shift_plain"] = node("ModelSamplingSD3", model=["unet_high", 0], shift=5.0)
     latent = ["i2v", 2]
-    for name, model, cfg, first, last in (("s1", "shift_plain", 3.5, 0, 2), ("s2", "shift_high", 1.0, 2, 3),
-                                          ("s3", "shift_low", 1.0, 3, 6)):
+    if CFG["quality"] == "fast":
+        steps, stages = 4, (("s2", "shift_high", 1.0, 0, 2), ("s3", "shift_low", 1.0, 2, 4))
+    else:
+        steps, stages = 6, (("s1", "shift_plain", 3.5, 0, 2), ("s2", "shift_high", 1.0, 2, 3),
+                            ("s3", "shift_low", 1.0, 3, 6))
+    for name, model, cfg, first, last in stages:
         g[name] = node("KSamplerAdvanced", model=[model, 0], positive=["i2v", 0], negative=["i2v", 1],
                        latent_image=latent, add_noise="enable" if first == 0 else "disable", noise_seed=seed,
-                       steps=6, cfg=cfg, sampler_name="euler", scheduler="simple", start_at_step=first,
-                       end_at_step=last, return_with_leftover_noise="enable" if last < 6 else "disable")
+                       steps=steps, cfg=cfg, sampler_name="euler", scheduler="simple", start_at_step=first,
+                       end_at_step=last, return_with_leftover_noise="enable" if last < steps else "disable")
         latent = [name, 0]
     g["dec"] = node("VAEDecodeTiled", samples=latent, vae=["vae", 0], tile_size=384, overlap=64,
                     temporal_size=32, temporal_overlap=8)

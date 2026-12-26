@@ -13,7 +13,7 @@ from kaggle_video import _kaggle, parse_status, push_kernel
 
 ROOT = Path(__file__).resolve().parent.parent
 SLUG = "ai-studio"
-FIELDS = ("mode", "prompt", "prompt2", "motion", "motion2", "aspect", "seed")
+FIELDS = ("mode", "prompt", "prompt2", "motion", "motion2", "aspect", "seed", "quality")
 
 
 def build_config(env) -> dict:

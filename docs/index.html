@@ -1,1953 +1,248 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="hi-Latn">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FlowStudio — Google Vids &amp; Flow Style Cloud Video</title>
-  <style>
-    :root {
-      --vids-bg: #f4f7fb;
-      --vids-card: #ffffff;
-      --vids-border: #dce3ee;
-      --vids-text: #1f2937;
-      --vids-muted: #5f6368;
-      --g-blue: #1a73e8;
-      --g-blue-soft: #e8f0fe;
-      --g-blue-hover: #1557b0;
-      --ok: #137333;
-      --warn: #b06000;
-      --err: #c5221f;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Google Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--vids-bg);
-      color: var(--vids-text);
-      min-height: 100vh;
-    }
-    .hidden { display: none !important; }
-    button { font-family: inherit; }
-
-    /* ================= SHARED BUTTONS & PILLS ================= */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 7px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--vids-border);
-      background: #fff;
-      color: var(--vids-text);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      text-decoration: none;
-      transition: 0.15s ease;
-    }
-    .btn:hover { background: #f1f5f9; }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-blue {
-      background: var(--g-blue);
-      border-color: var(--g-blue);
-      color: #fff;
-    }
-    .btn-blue:hover { background: var(--g-blue-hover); }
-    .btn-soft {
-      background: var(--g-blue-soft);
-      border-color: transparent;
-      color: var(--g-blue);
-    }
-    .btn-soft:hover { background: #d2e3fc; }
-    .btn-sm { padding: 5px 11px; font-size: 12px; }
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #94a3b8;
-      display: inline-block;
-    }
-    .status-dot.ok { background: #16a34a; }
-
-    /* ================= VIDS VIEW (SCREENSHOT 1) ================= */
-    .vids-shell {
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-    }
-    .vids-header {
-      background: #fff;
-      border-bottom: 1px solid var(--vids-border);
-      padding: 8px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .vids-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .vids-logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #7c3aed, #4f46e5);
-      display: grid;
-      place-items: center;
-      color: #fff;
-      font-weight: 800;
-      font-size: 15px;
-    }
-    .title-input {
-      border: 1px solid transparent;
-      background: transparent;
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--vids-text);
-      padding: 3px 8px;
-      border-radius: 6px;
-      width: 185px;
-      outline: none;
-    }
-    .title-input:hover, .title-input:focus {
-      border-color: var(--vids-border);
-      background: #f8fafc;
-    }
-    .view-switcher {
-      display: inline-flex;
-      background: #eef2f7;
-      padding: 3px;
-      border-radius: 999px;
-      gap: 2px;
-    }
-    .view-pill {
-      border: none;
-      background: transparent;
-      color: var(--vids-muted);
-      padding: 5px 13px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .view-pill.active {
-      background: #fff;
-      color: var(--g-blue);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    }
-    .vids-toolbar {
-      background: #eef3fa;
-      margin: 8px 16px 0;
-      padding: 6px 14px;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .tb-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .tb-select {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--vids-text);
-      font-size: 13px;
-      font-weight: 500;
-      padding: 4px 8px;
-      border-radius: 8px;
-      cursor: pointer;
-      outline: none;
-    }
-    .tb-select:hover { background: rgba(255,255,255,0.7); }
-
-    .vids-main {
-      flex: 1;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 370px;
-      gap: 14px;
-      padding: 12px 16px 16px;
-      min-height: 0;
-    }
-    @media (max-width: 980px) {
-      .vids-main { grid-template-columns: 1fr; }
-    }
-    .vids-left {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-width: 0;
-    }
-    /* Central Stage Canvas */
-    .canvas-stage {
-      flex: 1;
-      min-height: 360px;
-      background: #f1f4f9;
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-      position: relative;
-      border: 1px solid var(--vids-border);
-    }
-    .canvas-frame {
-      position: relative;
-      width: 215px;
-      aspect-ratio: 9 / 16;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      overflow: hidden;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: aspect-ratio 0.2s ease, width 0.2s ease;
-    }
-    .canvas-frame.r169 { width: 100%; max-width: 490px; aspect-ratio: 16 / 9; }
-    .canvas-frame.r11 { width: 290px; aspect-ratio: 1 / 1; }
-    .canvas-frame img.ref-bg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .canvas-frame video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #000;
-    }
-    .canvas-placeholder {
-      padding: 16px;
-      text-align: center;
-      color: var(--vids-muted);
-      font-size: 12.5px;
-      line-height: 1.45;
-      z-index: 2;
-      background: rgba(255,255,255,0.88);
-      border-radius: 10px;
-      margin: 12px;
-    }
-    .canvas-caption {
-      position: absolute;
-      left: 10px;
-      right: 10px;
-      bottom: 18%;
-      text-align: center;
-      font-weight: 800;
-      font-size: 15px;
-      color: #fff;
-      text-shadow: 0 2px 6px rgba(0,0,0,0.9);
-      pointer-events: none;
-      z-index: 4;
-    }
-    .canvas-status-pill {
-      margin-top: 10px;
-      font-size: 12px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: #fff;
-      border: 1px solid var(--vids-border);
-      color: var(--vids-text);
-      display: none;
-    }
-    .canvas-status-pill.show { display: inline-flex; align-items: center; gap: 8px; }
-    .canvas-status-pill.ok { border-color: #86efac; background: #f0fdf4; color: var(--ok); }
-    .canvas-status-pill.err { border-color: #fca5a5; background: #fef2f2; color: var(--err); }
-    .canvas-status-pill.warn { border-color: #fde68a; background: #fffbeb; color: var(--warn); }
-
-    /* Bottom Vids Timeline */
-    .vids-timeline {
-      background: #fff;
-      border: 1px solid var(--vids-border);
-      border-radius: 16px;
-      padding: 12px 14px;
-    }
-    .tl-controls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
-    .play-circle {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: none;
-      background: var(--g-blue);
-      color: #fff;
-      font-size: 14px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-    }
-    .play-circle:hover { background: var(--g-blue-hover); }
-    .tl-scenes {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
-    .tl-scene-card {
-      min-width: 140px;
-      max-width: 210px;
-      border: 1.5px solid var(--vids-border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      background: #f8fafc;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .tl-scene-card.active {
-      border-color: var(--g-blue);
-      background: #eff6ff;
-    }
-    .tl-scene-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--g-blue);
-      margin-bottom: 3px;
-    }
-    .tl-scene-txt {
-      font-size: 11.5px;
-      color: var(--vids-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .tl-add-btn {
-      width: 38px;
-      height: 44px;
-      border-radius: 10px;
-      border: none;
-      background: #d2e3fc;
-      color: var(--g-blue);
-      font-size: 20px;
-      font-weight: 600;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .tl-add-btn:hover { background: #bdd6fb; }
-
-    /* Right AI Video Clip Panel (Screenshot 1) */
-    .vids-ai-panel {
-      background: #fff;
-      border: 1px solid var(--vids-border);
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      position: relative;
-    }
-    .ai-panel-head {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--vids-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-weight: 600;
-      font-size: 14px;
-    }
-    .ai-panel-body {
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      flex: 1;
-    }
-    .ai-mode-row {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-    .ai-mode-btn {
-      border: 1px solid transparent;
-      background: #f1f5f9;
-      color: var(--vids-muted);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .ai-mode-btn.active {
-      background: var(--g-blue-soft);
-      color: var(--g-blue);
-      border-color: rgba(26,115,232,0.25);
-    }
-    .prompt-box {
-      width: 100%;
-      border: 1px solid var(--vids-border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 13.5px;
-      font-family: inherit;
-      color: var(--vids-text);
-      resize: vertical;
-      min-height: 92px;
-      outline: none;
-      line-height: 1.45;
-    }
-    .prompt-box:focus {
-      border-color: var(--g-blue);
-      box-shadow: 0 0 0 2px rgba(26,115,232,0.14);
-    }
-    .ingredients-box {
-      border: 1.5px dashed #93c5fd;
-      background: #f8fbff;
-      border-radius: 12px;
-      padding: 12px;
-      text-align: center;
-      cursor: pointer;
-      transition: 0.15s ease;
-    }
-    .ingredients-box:hover {
-      border-color: var(--g-blue);
-      background: #eff6ff;
-    }
-    .ing-preview {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      text-align: left;
-    }
-    .ing-preview img {
-      width: 48px;
-      height: 48px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 1px solid var(--vids-border);
-    }
-    .repo-chips {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-      margin-top: 6px;
-    }
-    .repo-chip {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--vids-border);
-      background: #fff;
-      color: var(--vids-muted);
-      cursor: pointer;
-    }
-    .repo-chip.selected {
-      border-color: var(--g-blue);
-      background: var(--g-blue-soft);
-      color: var(--g-blue);
-      font-weight: 600;
-    }
-    .ai-bottom-bar {
-      padding: 10px 14px;
-      border-top: 1px solid var(--vids-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: #fafcff;
-    }
-    .settings-pill {
-      border: 1px solid var(--vids-border);
-      background: #fff;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--vids-text);
-      cursor: pointer;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 265px;
-    }
-    .settings-pill:hover { background: #f1f5f9; }
-    .send-circle {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      border: none;
-      background: var(--g-blue);
-      color: #fff;
-      font-size: 17px;
-      font-weight: 700;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-    .send-circle:hover { background: var(--g-blue-hover); }
-    .send-circle:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    /* ================= FLOW VIEW (SCREENSHOT 2) ================= */
-    .flow-shell {
-      min-height: 100vh;
-      background: linear-gradient(155deg, #4b8fb8 0%, #74b1d5 52%, #9bcde8 100%);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 16px 22px 24px;
-      color: #fff;
-    }
-    .flow-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .flow-title {
-      font-size: 19px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .flow-center {
-      max-width: 720px;
-      width: 100%;
-      margin: auto;
-      text-align: center;
-    }
-    .flow-center h2 {
-      font-size: 36px;
-      font-weight: 500;
-      margin: 0 0 22px;
-      letter-spacing: -0.02em;
-    }
-    .flow-card {
-      background: #f5f7fa;
-      color: var(--vids-text);
-      border-radius: 22px;
-      padding: 16px;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
-      text-align: left;
-      position: relative;
-    }
-    .flow-ref-tile {
-      width: 96px;
-      height: 86px;
-      border-radius: 14px;
-      border: 1.5px dashed #cbd5e1;
-      background: #e9eef5;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      font-size: 11px;
-      color: var(--vids-muted);
-      cursor: pointer;
-      padding: 6px;
-      overflow: hidden;
-      position: relative;
-      margin-bottom: 10px;
-    }
-    .flow-ref-tile:hover { border-color: var(--g-blue); background: #e2eaf6; }
-    .flow-ref-tile img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .flow-prompt-input {
-      width: 100%;
-      border: none;
-      background: transparent;
-      font-size: 16px;
-      font-family: inherit;
-      color: #111827;
-      resize: none;
-      min-height: 64px;
-      outline: none;
-      line-height: 1.45;
-    }
-    .flow-card-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 8px;
-      flex-wrap: wrap;
-    }
-    .flow-send {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      border: none;
-      background: #111827;
-      color: #fff;
-      font-size: 18px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-    }
-    .flow-send:hover { background: #000; }
-    .flow-send:disabled { opacity: 0.5; cursor: not-allowed; }
-    .flow-bottom-pills {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-    .glass-pill {
-      border: 1px solid rgba(255,255,255,0.28);
-      background: rgba(255,255,255,0.22);
-      backdrop-filter: blur(10px);
-      color: #fff;
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      text-decoration: none;
-    }
-    .glass-pill:hover { background: rgba(255,255,255,0.32); }
-
-    /* ================= POPOVERS & MODALS ================= */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 90;
-      background: rgba(15, 23, 42, 0.45);
-      backdrop-filter: blur(4px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal {
-      width: 100%;
-      max-width: 620px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: #fff;
-      color: var(--vids-text);
-      border-radius: 18px;
-      padding: 20px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
-    }
-    .modal h3 { margin: 0 0 12px; font-size: 16px; }
-    .field { margin-bottom: 12px; }
-    .field label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--vids-muted);
-      margin-bottom: 5px;
-    }
-    .field input[type="text"],
-    .field input[type="password"],
-    .field input[type="number"],
-    .field select,
-    .field textarea {
-      width: 100%;
-      border: 1px solid var(--vids-border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 13px;
-      font-family: inherit;
-      outline: none;
-      background: #f8fafc;
-    }
-    .field input:focus, .field select:focus, .field textarea:focus {
-      border-color: var(--g-blue);
-      background: #fff;
-    }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    @media (max-width: 560px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
-
-    .gallery-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 12px;
-    }
-    .reel-card {
-      border: 1px solid var(--vids-border);
-      border-radius: 12px;
-      overflow: hidden;
-      background: #f8fafc;
-      display: flex;
-      flex-direction: column;
-    }
-    .reel-card video { width: 100%; max-height: 250px; background: #000; }
-    .reel-meta { padding: 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Video Studio</title>
+<style>
+  :root{--bg:#0d0f17;--card:#171a26;--line:#2a2f42;--text:#eef0f7;--mute:#9aa1b5;--accent:#7c5cff;--ok:#3ecf8e;--err:#ff6b7a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+  main{max-width:880px;margin:0 auto;padding:16px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  h1{font-size:22px;margin:8px 0}
+  h2{font-size:17px;margin:24px 0 8px}
+  a{color:#b3a2ff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+  label{display:block;color:var(--mute);font-size:13px;margin:10px 0 4px}
+  textarea,select,input{width:100%;background:#0f111a;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+  textarea{min-height:76px;resize:vertical}
+  button,.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+  button.alt,.btn.alt{background:#262b3d}
+  button:disabled{opacity:.5;cursor:default}
+  .tabs{display:flex;gap:8px}.tabs button{flex:1;background:#262b3d}.tabs button.on{background:var(--accent)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:560px){.row{grid-template-columns:1fr}}
+  #go{width:100%;margin-top:14px;font-size:17px}
+  .hidden{display:none!important}
+  .note{color:var(--mute);font-size:13px;margin:8px 0 0}
+  #status.ok{border-color:var(--ok)}#status.err{border-color:var(--err)}
+  #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  #gallery .card{margin:0;display:flex;flex-direction:column;gap:8px}
+  video{width:100%;max-height:420px;border-radius:10px;background:#000}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}.acts>*{flex:1}
+</style>
 </head>
 <body>
-  <!-- Hidden shared file picker for 1-click UGC Photo / Reference upload -->
-  <input id="sharedPhotoInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" class="hidden" />
+<main>
+  <header><h1>🎬 AI Video Studio</h1><a href="classic.html">Purani site</a></header>
+  <p class="note">10 second ki 1080p video banayein. Pasand aaye to 4K mein upscale karein. (Audio nahi hota.)</p>
 
-  <!-- ===================== VIEW 1: GOOGLE VIDS STUDIO ===================== -->
-  <div id="vidsShell" class="vids-shell">
-    <header class="vids-header">
-      <div class="vids-brand">
-        <div class="vids-logo">V</div>
-        <input id="projectTitle" class="title-input" value="Untitled video" aria-label="Video title" />
-        <div class="view-switcher">
-          <button type="button" class="view-pill active" data-view="vids">Vids Studio</button>
-          <button type="button" class="view-pill" data-view="flow">Flow Home</button>
-        </div>
-      </div>
+  <details class="card" id="setup">
+    <summary>⚙️ GitHub token (sirf ek baar)</summary>
+    <label for="token">Is repo ka fine-grained token: Contents aur Actions, dono "Read and write"</label>
+    <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+    <div class="acts" style="margin-top:8px"><button id="saveToken">Save</button><button class="alt" id="clearToken">Hatayein</button></div>
+    <p class="note">Token sirf isi browser mein save hota hai.</p>
+  </details>
 
-      <div class="tb-group">
-        <button type="button" class="btn btn-sm" id="openProjectsBtnVids">▦ Projects / Gallery</button>
-        <button type="button" class="btn btn-sm" id="openSetupBtnVids">
-          <span class="status-dot" id="tokenDotVids"></span>
-          <span>Cloud Setup</span>
-        </button>
-        <button type="button" class="btn btn-soft btn-sm" id="vidsPlayBtnTop">▶ Play</button>
-        <a class="btn btn-sm" id="actionsLink" target="_blank" rel="noopener">Actions</a>
-      </div>
-    </header>
-
-    <div class="vids-toolbar">
-      <div class="tb-group">
-        <select id="aspectSelect" class="tb-select" title="Aspect Ratio">
-          <option value="9:16">📱 9:16 Reels / Shorts</option>
-          <option value="16:9">🖥️ 16:9 YouTube</option>
-          <option value="1:1">⬜ 1:1 Square</option>
-        </select>
-        <button type="button" class="btn btn-sm" id="tbAddSceneBtn">+ Scene</button>
-        <label class="btn btn-sm" style="gap:5px;">
-          <input type="checkbox" id="tbVoiceToggle" style="accent-color:var(--g-blue);" />
-          <span>🎙️ Script Voiceover</span>
-        </label>
-        <label class="btn btn-sm" style="gap:5px;">
-          <input type="checkbox" id="tbCcToggle" style="accent-color:var(--g-blue);" />
-          <span>CC Captions</span>
-        </label>
-      </div>
-      <div class="tb-group">
-        <span style="font-size:12px;color:var(--vids-muted);" id="tbTimingSummary">1 scene • 5.0s</span>
-      </div>
+  <section class="card">
+    <div class="tabs">
+      <button type="button" id="tabText" class="on">✍️ Text se video</button>
+      <button type="button" id="tabPhoto">🖼️ Photo se video</button>
     </div>
 
-    <div class="vids-main">
-      <!-- Left: Canvas + Timeline -->
-      <div class="vids-left">
-        <div class="canvas-stage">
-          <div class="canvas-frame" id="canvasFrame">
-            <img id="canvasRefImg" class="ref-bg hidden" alt="Reference photo" />
-            <video id="canvasVideo" controls class="hidden"></video>
-            <div class="canvas-placeholder" id="canvasPlaceholder">
-              <strong>Ready to generate</strong><br />
-              Type your prompt &amp; optionally drop a UGC photo on the right, then click <strong>↑</strong>.
-            </div>
-            <div class="canvas-caption hidden" id="canvasCaption"></div>
-          </div>
-          <div id="vidsStatusPill" class="canvas-status-pill"></div>
-        </div>
-
-        <div class="vids-timeline">
-          <div class="tl-controls">
-            <div class="tb-group">
-              <button type="button" class="play-circle" id="tlPlayBtn" title="Preview timing">▶</button>
-              <span style="font-family:var(--mono);font-size:12px;color:var(--vids-muted);" id="tlTimeLabel">00:00.0 / 00:05.0</span>
-            </div>
-            <span style="font-size:12px;color:var(--vids-muted);">Click a scene to edit • Press <strong>+</strong> to add another scene</span>
-          </div>
-          <div class="tl-scenes" id="tlScenes"></div>
-        </div>
-      </div>
-
-      <!-- Right: AI video clip Panel (Google Vids style) -->
-      <aside class="vids-ai-panel">
-        <div class="ai-panel-head">
-          <span>✨ AI video clip</span>
-          <button type="button" class="btn btn-sm" id="clearSceneBtn">Reset</button>
-        </div>
-
-        <div class="ai-panel-body">
-          <div class="ai-mode-row" id="aiModeTabs">
-            <button type="button" class="ai-mode-btn active" data-aimode="create">✨ Create</button>
-            <button type="button" class="ai-mode-btn" data-aimode="edit">✏️ Edit</button>
-            <button type="button" class="ai-mode-btn" data-aimode="animate">🎞️ Animate</button>
-          </div>
-
-          <textarea id="vidsPrompt" class="prompt-box" placeholder="Describe your video. You can add ingredients such as brand images, characters and more."></textarea>
-
-          <div id="scriptWrap" class="hidden">
-            <label style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:var(--ok);margin-bottom:4px;">
-              <span>🔒 Exact Word-for-Word Script</span>
-              <span id="scriptTimingHint">~0.0s</span>
-            </label>
-            <textarea id="vidsScript" class="prompt-box" style="min-height:66px;font-size:12.5px;" placeholder="Exact words the AI voice will speak (word-for-word without changes)..."></textarea>
-          </div>
-
-          <div class="ingredients-box" id="ingredientsDrop">
-            <div id="ingEmpty">
-              <div style="font-weight:600;font-size:13px;color:var(--g-blue);">🖼️ Ingredients / Add UGC Photo</div>
-              <div style="font-size:11.5px;color:var(--vids-muted);margin-top:3px;">Click to pick a photo from your device (auto-uploads on generate!)</div>
-            </div>
-            <div id="ingFilled" class="ing-preview hidden">
-              <img id="ingThumb" alt="UGC preview" />
-              <div style="flex:1;min-width:0;">
-                <div id="ingName" style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
-                <div style="font-size:11px;color:var(--ok);" id="ingSub">Ready to animate with Wan 2.2</div>
-              </div>
-              <button type="button" class="btn btn-sm" id="removeIngBtn">✕</button>
-            </div>
-          </div>
-
-          <div>
-            <div style="font-size:11px;color:var(--vids-muted);display:flex;justify-content:space-between;">
-              <span>Or pick uploaded repo asset:</span>
-              <button type="button" id="refreshAssetsLink" style="border:none;background:none;color:var(--g-blue);font-size:11px;cursor:pointer;padding:0;">Refresh</button>
-            </div>
-            <div class="repo-chips" id="repoAssetChips"></div>
-          </div>
-        </div>
-
-        <div class="ai-bottom-bar">
-          <button type="button" class="settings-pill" id="openClipSettingsBtn">Wan 2.2 • 9:16 • x1 • 5s ▾</button>
-          <button type="button" class="send-circle" id="vidsGenerateBtn" title="Generate video on cloud">↑</button>
-        </div>
-      </aside>
+    <div id="textBox">
+      <label for="prompt">Video mein kya dikhe (English mein best)</label>
+      <textarea id="prompt" placeholder="A young man rides a bike on a mountain road at golden hour, cinematic"></textarea>
+      <label for="prompt2">Agle 5 second mein kya ho (optional)</label>
+      <textarea id="prompt2" placeholder="He stops near a cliff, takes off his helmet and smiles"></textarea>
     </div>
-  </div>
 
-  <!-- ===================== VIEW 2: GOOGLE FLOW HOME (SCREENSHOT 2) ===================== -->
-  <div id="flowShell" class="flow-shell hidden">
-    <header class="flow-top">
-      <div class="flow-title">Google Flow <span style="font-size:12px;opacity:0.85;font-weight:400;">Cloud Studio</span></div>
-      <div class="tb-group">
-        <div class="view-switcher" style="background:rgba(255,255,255,0.24);">
-          <button type="button" class="view-pill" data-view="vids" style="color:#fff;">Vids Studio</button>
-          <button type="button" class="view-pill active" data-view="flow">Flow Home</button>
-        </div>
-        <button type="button" class="glass-pill" id="openSetupBtnFlow">⚙️ Cloud Setup</button>
+    <div id="photoBox" class="hidden">
+      <label for="photo">Apni photo (JPG, PNG, WEBP)</label>
+      <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+      <div class="row">
+        <div><label for="motion">Pehle 5 second</label><select id="motion"></select></div>
+        <div><label for="motion2">Agle 5 second</label><select id="motion2"></select></div>
       </div>
-    </header>
-
-    <main class="flow-center">
-      <h2>Let's make a video</h2>
-      <div class="flow-card">
-        <div class="flow-ref-tile" id="flowRefTile">
-          <img id="flowRefThumb" class="hidden" alt="Reference" />
-          <span id="flowRefLabel"><strong>Add a reference</strong><br />optional</span>
-        </div>
-
-        <textarea id="flowPrompt" class="flow-prompt-input" placeholder="Describe the exact video &amp; action you want..."></textarea>
-
-        <div class="flow-card-foot">
-          <button type="button" class="settings-pill" id="flowSettingsBtn">Wan 2.2 • 9:16 • x1 • 5s ▾</button>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span id="flowMiniStatus" style="font-size:12px;color:var(--vids-muted);"></span>
-            <button type="button" class="flow-send" id="flowGenerateBtn" title="Generate">→</button>
-          </div>
-        </div>
-      </div>
-      <div id="flowStatusBanner" class="canvas-status-pill" style="margin-top:14px;"></div>
-    </main>
-
-    <footer class="flow-bottom-pills">
-      <button type="button" class="glass-pill" data-quick="girl">✨ UGC Product Smile</button>
-      <button type="button" class="glass-pill" data-quick="mars">🚀 Mars Astronaut</button>
-      <button type="button" class="glass-pill" data-quick="hindi">🇮🇳 Hindi Reel</button>
-      <button type="button" class="glass-pill" id="openProjectsBtnFlow">▦ Projects (Gallery)</button>
-    </footer>
-  </div>
-
-  <!-- ===================== CLIP & TIMING SETTINGS MODAL ===================== -->
-  <div id="clipSettingsModal" class="modal-backdrop hidden">
-    <div class="modal" style="max-width:480px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;">Video, Voice &amp; Timing Options</h3>
-        <button type="button" class="btn btn-sm" id="closeClipSettingsBtn">Done</button>
-      </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <label>AI Engine</label>
-          <select id="optEngine">
-            <option value="ai_keyframe_i2v">FLUX + Wan 2.2 AI Video (Best)</option>
-            <option value="ai_direct_t2v">Direct AI Text-to-Video (Wan 2.1)</option>
-            <option value="ai_keyframe_motion">AI Keyframe + Camera Motion</option>
-            <option value="stock_exact">Exact Stock Clips (Pixabay/Pexels)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Video Engine (where it is rendered)</label>
-          <select id="optProvider">
-            <option value="hf" selected>Free: Hugging Face Wan 2.2 (daily quota)</option>
-            <option value="kaggle">Free: Kaggle GPU - LTX Video (no daily quota, experimental)</option>
-            <option value="flux4k">Kaggle GPU - Flux + Wan 2.2, 4K output (about 35 min)</option>
-          </select>
-          <div id="providerHint" style="font-size:11px;color:var(--vids-muted);margin-top:4px;"></div>
-        </div>
-        <div class="field hidden" id="photoMotionField">
-          <label>Photo Motion (for your reference photo)</label>
-          <select id="optPhotoMotion">
-            <option value="push_in">Slow camera zoom in</option>
-            <option value="smile">Gentle smile and blink</option>
-            <option value="breeze">Breeze in hair and clothes</option>
-            <option value="pan">Slow camera pan</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Aspect Ratio</label>
-          <select id="optAspect">
-            <option value="9:16">9:16 (Reels / Shorts)</option>
-            <option value="16:9">16:9 (YouTube Landscape)</option>
-            <option value="1:1">1:1 (Square)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field" style="display:none">
-          <label>Clips / Extend</label>
-          <select id="optClips">
-            <option value="1">x1 clip</option>
-            <option value="2">x2 linked</option>
-            <option value="3">x3 linked</option>
-            <option value="4">x4 linked</option>
-          </select>
-        </div>
-        <div class="field" style="display:none">
-          <label>Seconds / Clip</label>
-          <select id="optDuration">
-            <option value="3">3s</option>
-            <option value="4">4s</option>
-            <option value="5" selected>5s</option>
-            <option value="8">8s (Strict)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Video Length</label>
-          <select id="optTotal">
-            <option value="5">5 sec</option>
-            <option value="8">8 sec</option>
-            <option value="10" selected>10 sec</option>
-            <option value="15">15 sec</option>
-            <option value="20">20 sec</option>
-            <option value="30">30 sec</option>
-          </select>
-          <div style="font-size:11px;color:var(--vids-muted);margin-top:4px;">The video is generated at exactly this length, one continuous shot made of linked AI clips.</div>
-        </div>
-        <div class="field" style="display:none">
-          <label>Camera Motion</label>
-          <select id="optCamera">
-            <option value="auto" selected>Auto (from script)</option>
-            <option value="zoom_in">Dolly In</option>
-            <option value="tracking">Tracking Shot</option>
-            <option value="pan_right">Pan Right</option>
-            <option value="pan_left">Pan Left</option>
-            <option value="zoom_out">Dolly Out</option>
-            <option value="aerial">Aerial Drone</option>
-            <option value="static">Static Tripod</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="field" style="display:none">
-        <label>Style / Character Consistency Lock (optional)</label>
-        <input id="optStyleAnchor" type="text" placeholder="e.g. Photorealistic 35mm cinema, natural warm daylight" />
-      </div>
-
-      <hr style="border:none;border-top:1px solid var(--vids-border);margin:12px 0;" />
-
-      <div class="grid-2">
-        <div class="field">
-          <label>Word-for-Word Voiceover</label>
-          <select id="optVoiceEnabled">
-            <option value="false">Off (Silent AI Video)</option>
-            <option value="true">On (Speak Exact Script)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Language &amp; Voice</label>
-          <select id="optLanguage">
-            <option value="en">English (Natasha)</option>
-            <option value="hi">Hindi (Madhur)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field">
-          <label>Captions (CC)</label>
-          <select id="optCaptions">
-            <option value="false">Off</option>
-            <option value="karaoke_highlight">Karaoke Highlight</option>
-            <option value="viral_pop">Viral Pop</option>
-            <option value="pill_box">Pill Box</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Voice Speed</label>
-          <select id="optVoiceRate">
-            <option value="0.95">0.95x</option>
-            <option value="1.0">1.00x</option>
-            <option value="1.05" selected>1.05x</option>
-            <option value="1.15">1.15x</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Background Music</label>
-          <select id="optBgm">
-            <option value="false">Off</option>
-            <option value="true">Soft Ambient</option>
-          </select>
-        </div>
-      </div>
+      <p class="note">⚠️ Repo public hai: upload ki hui photo aur video koi bhi dekh sakta hai. Sirf apni ya ijazat wali photo daalein.</p>
     </div>
-  </div>
 
-  <!-- ===================== CLOUD SETUP MODAL ===================== -->
-  <div id="setupModal" class="modal-backdrop hidden">
-    <div class="modal" style="max-width:500px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;">Cloud Setup (One-Time)</h3>
-        <button type="button" class="btn btn-sm" id="closeSetupBtn">Close</button>
-      </div>
-      <div class="field">
-        <label>
-          <span>GitHub Fine-Grained Token (Repository Contents + Actions Read &amp; Write)</span>
-          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--g-blue);">Create token</a>
-        </label>
-        <input id="ghTokenInput" type="password" placeholder="github_pat_..." />
-        <div style="font-size:11.5px;color:var(--vids-muted);margin-top:5px;">
-          Select this repository and grant <strong>Contents: Read and write</strong> and <strong>Actions: Read and write</strong>. Save the new token here; it stays in this browser. Organization tokens may also need approval.
-        </div>
-        <div id="tokenCheckMsg" style="font-size:12px;margin-top:8px;display:none;"></div>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <a class="btn btn-sm" id="repoSecretsLink" target="_blank" rel="noopener">Repo Secrets</a>
-        <button type="button" class="btn btn-blue btn-sm" id="saveSetupBtn">Save</button>
-      </div>
-    </div>
-  </div>
+    <label for="aspect">Shape</label>
+    <select id="aspect">
+      <option value="9:16">9:16 — Reel / Shorts</option>
+      <option value="16:9">16:9 — YouTube</option>
+      <option value="1:1">1:1 — Square</option>
+    </select>
+    <label for="quality">Speed</label>
+    <select id="quality">
+      <option value="best">Best motion — lagbhag 70 minute</option>
+      <option value="fast">Fast — andaazan 40 minute (motion thoda kam ho sakta hai)</option>
+    </select>
+    <button id="go">Video banayein</button>
+  </section>
 
-  <!-- ===================== PROJECTS / GALLERY MODAL ===================== -->
-  <div id="projectsModal" class="modal-backdrop hidden">
-    <div class="modal" style="max-width:780px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;">Your Cloud Generated Videos</h3>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn btn-sm" id="refreshGalleryBtn">Refresh</button>
-          <button type="button" class="btn btn-sm" id="closeProjectsBtn">Close</button>
-        </div>
-      </div>
-      <div id="galleryGrid" class="gallery-grid">
-        <div style="font-size:13px;color:var(--vids-muted);">Loading videos...</div>
-      </div>
-    </div>
-  </div>
+  <section class="card hidden" id="status" aria-live="polite"></section>
 
-  <script>
-    const DEFAULT_OWNER = "daxeshpatel2434-max";
-    const DEFAULT_REPO = "moneyprinter-cloud";
-    const WORKFLOW_FILE = "generate-video.yml";
+  <h2>Aapki videos</h2>
+  <div id="gallery"></div>
+</main>
+<script>
+const REPO = "daxeshpatel2434-max/moneyprinter-cloud";
+const API = `https://api.github.com/repos/${REPO}`;
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
+  set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} },
+};
+const MOTIONS = [["push_in", "Camera dheere paas aaye"], ["walk", "Camera ki taraf chale"], ["turn_smile", "Mud kar muskuraye"],
+  ["wave", "Haath hilaye"], ["breeze", "Tez hawa"], ["orbit", "Camera chaaron taraf ghoome"]];
+for (const id of ["motion", "motion2"]) for (const [v, t] of MOTIONS) $(id).add(new Option(t, v));
+$("motion2").value = "turn_smile";
 
-    function detectRepo() {
-      const host = location.hostname;
-      if (host.endsWith(".github.io")) {
-        const owner = host.split(".")[0];
-        const parts = location.pathname.split("/").filter(Boolean);
-        if (owner && parts.length > 0) return { owner, repo: parts[0] };
-      }
-      return { owner: DEFAULT_OWNER, repo: DEFAULT_REPO };
-    }
+let photoMode = false, busy = false;
+let job = null;
+try { job = JSON.parse(store.get("studio_job") || "null"); } catch {}
 
-    const { owner, repo } = detectRepo();
-    const REPO_URL = `https://github.com/${owner}/${repo}`;
-    const WORKFLOW_URL = `${REPO_URL}/actions/workflows/${WORKFLOW_FILE}`;
+function setTab(photo) {
+  photoMode = photo;
+  $("tabPhoto").classList.toggle("on", photo); $("tabText").classList.toggle("on", !photo);
+  $("photoBox").classList.toggle("hidden", !photo); $("textBox").classList.toggle("hidden", photo);
+}
+$("tabText").onclick = () => setTab(false);
+$("tabPhoto").onclick = () => setTab(true);
 
-    document.getElementById("actionsLink").href = `${REPO_URL}/actions`;
-    document.getElementById("repoSecretsLink").href = `${REPO_URL}/settings/secrets/actions`;
+$("token").value = store.get("crs_gh_token");
+$("setup").open = !$("token").value;
+$("saveToken").onclick = () => { store.set("crs_gh_token", $("token").value.trim()); $("setup").open = false; loadGallery(); };
+$("clearToken").onclick = () => { store.set("crs_gh_token", ""); $("token").value = ""; };
 
-    // State
-    let currentView = "vids";
-    let aiMode = "create"; // create | edit | animate | extend
-    let activeSceneIdx = 0;
-    let pendingLocalFile = null; // File object waiting to auto-upload on Generate
-    let pendingLocalUrl = "";
-    let repoAssets = [];
-    let pollTimer = null;
-    let previewTimer = null;
-    let lastRenderedVideoUrl = "";
+function status(text, kind = "", link = "") {
+  const box = $("status");
+  box.className = `card ${kind}`;
+  box.textContent = text;
+  if (link) {
+    const a = document.createElement("a");
+    a.href = link; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Details";
+    box.append(" ", a);
+  }
+}
 
-    let scenes = [
-      {
-        prompt: "",
-        script: "",
-        duration_sec: 5,
-        ugc_asset: "",
-        camera_motion: "zoom_in",
-      },
-    ];
+async function gh(path, options = {}) {
+  const token = store.get("crs_gh_token");
+  const headers = { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const res = await fetch(`${API}${path}`, { ...options, headers, cache: "no-store" });
+  if (!res.ok) {
+    const hint = res.status === 401 ? "Token galat ya expire ho gaya hai."
+      : res.status === 403 ? "Token mein Contents aur Actions ki write permission chahiye." : "";
+    const err = new Error(`GitHub error ${res.status}. ${hint}`); err.status = res.status; throw err;
+  }
+  return res.status === 204 ? null : res.json();
+}
 
-    const els = {
-      vidsShell: document.getElementById("vidsShell"),
-      flowShell: document.getElementById("flowShell"),
-      aspectSelect: document.getElementById("aspectSelect"),
-      tbVoiceToggle: document.getElementById("tbVoiceToggle"),
-      tbCcToggle: document.getElementById("tbCcToggle"),
-      tbTimingSummary: document.getElementById("tbTimingSummary"),
-      canvasFrame: document.getElementById("canvasFrame"),
-      canvasRefImg: document.getElementById("canvasRefImg"),
-      canvasVideo: document.getElementById("canvasVideo"),
-      canvasPlaceholder: document.getElementById("canvasPlaceholder"),
-      canvasCaption: document.getElementById("canvasCaption"),
-      vidsStatusPill: document.getElementById("vidsStatusPill"),
-      flowStatusBanner: document.getElementById("flowStatusBanner"),
-      tlScenes: document.getElementById("tlScenes"),
-      tlTimeLabel: document.getElementById("tlTimeLabel"),
-      vidsPrompt: document.getElementById("vidsPrompt"),
-      vidsScript: document.getElementById("vidsScript"),
-      scriptWrap: document.getElementById("scriptWrap"),
-      scriptTimingHint: document.getElementById("scriptTimingHint"),
-      flowPrompt: document.getElementById("flowPrompt"),
-      sharedPhotoInput: document.getElementById("sharedPhotoInput"),
-      ingEmpty: document.getElementById("ingEmpty"),
-      ingFilled: document.getElementById("ingFilled"),
-      ingThumb: document.getElementById("ingThumb"),
-      ingName: document.getElementById("ingName"),
-      ingSub: document.getElementById("ingSub"),
-      repoAssetChips: document.getElementById("repoAssetChips"),
-      flowRefThumb: document.getElementById("flowRefThumb"),
-      flowRefLabel: document.getElementById("flowRefLabel"),
-      openClipSettingsBtn: document.getElementById("openClipSettingsBtn"),
-      flowSettingsBtn: document.getElementById("flowSettingsBtn"),
-      vidsGenerateBtn: document.getElementById("vidsGenerateBtn"),
-      flowGenerateBtn: document.getElementById("flowGenerateBtn"),
-      tokenDotVids: document.getElementById("tokenDotVids"),
-      ghTokenInput: document.getElementById("ghTokenInput"),
-      optEngine: document.getElementById("optEngine"),
-      optAspect: document.getElementById("optAspect"),
-      optClips: document.getElementById("optClips"),
-      optDuration: document.getElementById("optDuration"),
-      optTotal: document.getElementById("optTotal"),
-      optProvider: document.getElementById("optProvider"),
-      optCamera: document.getElementById("optCamera"),
-      optStyleAnchor: document.getElementById("optStyleAnchor"),
-      optVoiceEnabled: document.getElementById("optVoiceEnabled"),
-      optLanguage: document.getElementById("optLanguage"),
-      optCaptions: document.getElementById("optCaptions"),
-      optVoiceRate: document.getElementById("optVoiceRate"),
-      optBgm: document.getElementById("optBgm"),
-      galleryGrid: document.getElementById("galleryGrid"),
-    };
+const toBase64 = (file) => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => fail(new Error("Photo padh nahi paye."));
+  r.readAsDataURL(file);
+});
 
-    // Token persistence
-    els.ghTokenInput.value = localStorage.getItem("crs_gh_token") || "";
-    function updateTokenUI() {
-      const has = Boolean(els.ghTokenInput.value.trim());
-      els.tokenDotVids.className = has ? "status-dot ok" : "status-dot";
-    }
-    updateTokenUI();
+async function uploadPhoto(file) {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (!["jpg", "jpeg", "png", "webp"].includes(ext)) throw new Error("JPG, PNG ya WEBP photo chunein.");
+  if (file.size > 20 * 1024 * 1024) throw new Error("Photo 20 MB se chhoti honi chahiye.");
+  const name = `photo-${Date.now()}.${ext}`;
+  status("Photo upload ho rahi hai...");
+  await gh(`/contents/assets/ugc/${name}`, { method: "PUT",
+    body: JSON.stringify({ message: `Upload ${name}`, branch: "main", content: await toBase64(file) }) });
+  return name;
+}
 
-    function githubAuthHelp(status) {
-      if (status === 401) return "GitHub rejected this token (Bad credentials): it is wrong, expired or revoked. Create a new fine-grained token, paste ONLY the github_pat_... value in Cloud Setup and press Save.";
-      if (status === 403) return `This token cannot write to ${owner}/${repo}. Grant Contents: Read and write and Actions: Read and write for this repository; organization approval may also be required.`;
-      if (status === 404) return `GitHub cannot see ${owner}/${repo} with this token. Select this repository when creating the token.`;
-      return "";
-    }
+async function dispatch(inputs, label) {
+  inputs.request_id = `r${Date.now()}`;
+  await gh("/actions/workflows/studio.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
+  job = { id: inputs.request_id, label, since: Date.now() };
+  store.set("studio_job", JSON.stringify(job));
+  status(`${label} shuru ho gaya. Page band kar sakte hain, kaam chalta rahega.`);
+}
 
-    document.getElementById("saveSetupBtn").addEventListener("click", async () => {
-      const v = els.ghTokenInput.value.trim();
-      const msg = document.getElementById("tokenCheckMsg");
-      const showMsg = (text, ok) => {
-        msg.style.display = text ? "block" : "none";
-        msg.style.color = ok ? "#188038" : "#d93025";
-        msg.textContent = text;
-      };
-      if (!v) {
-        localStorage.removeItem("crs_gh_token");
-        updateTokenUI();
-        showMsg("", true);
-        document.getElementById("setupModal").classList.add("hidden");
-        return;
-      }
-      if (v.startsWith("hf_")) {
-        showMsg("That looks like a Hugging Face token. Here you need a GitHub token (github_pat_... or ghp_...).", false);
-        return;
-      }
-      showMsg("Checking token with GitHub...", true);
-      try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-          headers: { Authorization: `Bearer ${v}`, Accept: "application/vnd.github+json" },
-        });
-        if (!res.ok) {
-          showMsg(githubAuthHelp(res.status) || `GitHub check failed (${res.status}).`, false);
-          return;
-        }
-        const info = await res.json();
-        if (info.permissions && info.permissions.push === false) {
-          showMsg(githubAuthHelp(403), false);
-          return;
-        }
-      } catch (e) {
-        showMsg("Could not reach GitHub to verify the token; saved anyway.", true);
-      }
-      localStorage.setItem("crs_gh_token", v);
-      updateTokenUI();
-      showMsg("", true);
-      document.getElementById("setupModal").classList.add("hidden");
-      setStatus("GitHub token verified and saved.", "ok");
-    });
+async function start(makeInputs, label) {
+  if (busy || job) return status("Ek kaam pehle se chal raha hai. Uske khatam hone ka wait karein.", "err");
+  if (!store.get("crs_gh_token")) { $("setup").open = true; return status("Pehle GitHub token Save karein.", "err"); }
+  busy = true; $("go").disabled = true;
+  try { await dispatch(await makeInputs(), label); }
+  catch (e) { status(e.message, "err"); }
+  finally { busy = false; $("go").disabled = Boolean(job); }
+}
 
-    // View switching (Vids Studio <-> Flow Home)
-    document.querySelectorAll(".view-pill").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        currentView = btn.dataset.view;
-        els.vidsShell.classList.toggle("hidden", currentView !== "vids");
-        els.flowShell.classList.toggle("hidden", currentView !== "flow");
-        document.querySelectorAll(".view-pill").forEach((b) => b.classList.toggle("active", b.dataset.view === currentView));
-        syncInputsToUI();
-      });
-    });
+$("go").onclick = () => {
+  const prompt = $("prompt").value.trim(), file = $("photo").files[0];
+  if (!photoMode && !prompt) return status("Pehle likhiye ki video mein kya dikhna chahiye.", "err");
+  if (photoMode && !file) return status("Pehle photo chunein.", "err");
+  const aspect = $("aspect").value, quality = $("quality").value;
+  start(async () => photoMode
+    ? { mode: "generate", aspect, quality, photo: await uploadPhoto(file), motion: $("motion").value, motion2: $("motion2").value }
+    : { mode: "generate", aspect, quality, prompt, prompt2: $("prompt2").value.trim() }, "Video banana");
+};
 
-    // AI Mode tabs (Create / Edit / Animate / Extend)
-    document.querySelectorAll(".ai-mode-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        aiMode = btn.dataset.aimode;
-        document.querySelectorAll(".ai-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.aimode === aiMode));
-        if (aiMode === "edit") {
-          els.optVoiceEnabled.value = "true";
-          els.tbVoiceToggle.checked = true;
-          if (els.optCaptions.value === "false") els.optCaptions.value = "karaoke_highlight";
-          els.tbCcToggle.checked = true;
-        } else if (aiMode === "extend" && Number(els.optClips.value) < 2) {
-          els.optClips.value = "2";
-        }
-        syncInputsToUI();
-      });
-    });
-
-    // Quick Flow presets
-    const QUICK_FLOWS = {
-      girl: {
-        prompt: "The woman in the photo smiles warmly at the camera, holds up the product bottle toward the lens, and gently nods in soft natural daylight.",
-        script: "",
-        voice: "false",
-        lang: "en",
-      },
-      mars: {
-        prompt: "A lone astronaut walking across red Mars sand dunes toward a glowing ancient obsidian temple at twilight, cinematic dolly-in.",
-        script: "",
-        voice: "false",
-        lang: "en",
-      },
-      hindi: {
-        prompt: "Deep dark ocean underwater shot with glowing bioluminescent jellyfish floating silently.",
-        script: "समुद्र के सबसे गहरे हिस्से में सूरज की रोशनी भी नहीं पहुंचती, वहां सिर्फ चमकने वाले अजीब जीव रहते हैं।",
-        voice: "true",
-        lang: "hi",
-      },
-    };
-    document.querySelectorAll("[data-quick]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const q = QUICK_FLOWS[btn.dataset.quick];
-        if (!q) return;
-        scenes[activeSceneIdx].prompt = q.prompt;
-        scenes[activeSceneIdx].script = q.script;
-        els.optVoiceEnabled.value = q.voice;
-        els.optLanguage.value = q.lang;
-        els.tbVoiceToggle.checked = q.voice === "true";
-        if (q.voice === "true" && els.optCaptions.value === "false") {
-          els.optCaptions.value = "karaoke_highlight";
-          els.tbCcToggle.checked = true;
-        }
-        syncInputsToUI();
-      });
-    });
-
-    // Photo / Ingredient Picker (1-click local or repo)
-    document.getElementById("ingredientsDrop").addEventListener("click", (e) => {
-      if (e.target.id === "removeIngBtn") return;
-      els.sharedPhotoInput.click();
-    });
-    document.getElementById("flowRefTile").addEventListener("click", () => els.sharedPhotoInput.click());
-
-    els.sharedPhotoInput.addEventListener("change", () => {
-      const file = els.sharedPhotoInput.files && els.sharedPhotoInput.files[0];
-      if (!file) return;
-      pendingLocalFile = file;
-      els.sharedPhotoInput.value = "";
-      if (pendingLocalUrl) URL.revokeObjectURL(pendingLocalUrl);
-      pendingLocalUrl = URL.createObjectURL(file);
-      scenes[activeSceneIdx].ugc_asset = "";
-      lastRenderedVideoUrl = "";
-      syncInputsToUI();
-    });
-
-    document.getElementById("removeIngBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      pendingLocalFile = null;
-      if (pendingLocalUrl) URL.revokeObjectURL(pendingLocalUrl);
-      pendingLocalUrl = "";
-      scenes[activeSceneIdx].ugc_asset = "";
-      els.sharedPhotoInput.value = "";
-      syncInputsToUI();
-    });
-
-    // Modal triggers
-    document.getElementById("openSetupBtnVids").addEventListener("click", () => document.getElementById("setupModal").classList.remove("hidden"));
-    document.getElementById("openSetupBtnFlow").addEventListener("click", () => document.getElementById("setupModal").classList.remove("hidden"));
-    document.getElementById("closeSetupBtn").addEventListener("click", () => document.getElementById("setupModal").classList.add("hidden"));
-
-    document.getElementById("openClipSettingsBtn").addEventListener("click", () => document.getElementById("clipSettingsModal").classList.remove("hidden"));
-    document.getElementById("flowSettingsBtn").addEventListener("click", () => document.getElementById("clipSettingsModal").classList.remove("hidden"));
-    document.getElementById("closeClipSettingsBtn").addEventListener("click", () => {
-      document.getElementById("clipSettingsModal").classList.add("hidden");
-      syncInputsToUI();
-    });
-
-    document.getElementById("openProjectsBtnVids").addEventListener("click", () => {
-      document.getElementById("projectsModal").classList.remove("hidden");
+async function poll() {
+  $("go").disabled = busy || Boolean(job);
+  if (!job) return;
+  const mins = Math.floor((Date.now() - job.since) / 60000);
+  try {
+    const { workflow_runs: runs } = await gh("/actions/workflows/studio.yml/runs?per_page=15");
+    const run = runs.find((r) => r.display_title.includes(`[${job.id}]`));
+    if (run && run.status === "completed") {
+      const done = run.conclusion === "success";
+      status(done ? `${job.label} poora ho gaya (${mins} min). Neeche dekhein.` : `${job.label} fail hua.`,
+        done ? "ok" : "err", run.html_url);
+      job = null; store.set("studio_job", ""); $("go").disabled = false;
       loadGallery();
-    });
-    document.getElementById("openProjectsBtnFlow").addEventListener("click", () => {
-      document.getElementById("projectsModal").classList.remove("hidden");
-      loadGallery();
-    });
-    document.getElementById("closeProjectsBtn").addEventListener("click", () => document.getElementById("projectsModal").classList.add("hidden"));
-    document.getElementById("refreshGalleryBtn").addEventListener("click", loadGallery);
-    document.getElementById("refreshAssetsLink").addEventListener("click", loadRepoAssets);
-
-    // Sync inputs
-    els.vidsPrompt.addEventListener("input", () => {
-      scenes[activeSceneIdx].prompt = els.vidsPrompt.value;
-      els.flowPrompt.value = els.vidsPrompt.value;
-      renderTimeline();
-      updateCanvas();
-    });
-    els.flowPrompt.addEventListener("input", () => {
-      scenes[activeSceneIdx].prompt = els.flowPrompt.value;
-      els.vidsPrompt.value = els.flowPrompt.value;
-      renderTimeline();
-      updateCanvas();
-    });
-    els.vidsScript.addEventListener("input", () => {
-      scenes[activeSceneIdx].script = els.vidsScript.value;
-      syncInputsToUI();
-    });
-
-    els.aspectSelect.addEventListener("change", () => {
-      els.optAspect.value = els.aspectSelect.value;
-      syncInputsToUI();
-    });
-    els.optAspect.addEventListener("change", () => {
-      els.aspectSelect.value = els.optAspect.value;
-      syncInputsToUI();
-    });
-    els.tbVoiceToggle.addEventListener("change", () => {
-      els.optVoiceEnabled.value = String(els.tbVoiceToggle.checked);
-      syncInputsToUI();
-    });
-    els.tbCcToggle.addEventListener("change", () => {
-      els.optCaptions.value = els.tbCcToggle.checked ? "karaoke_highlight" : "false";
-      syncInputsToUI();
-    });
-    [els.optEngine, els.optProvider, els.optAspect, els.optClips, els.optDuration, els.optTotal, els.optCamera, els.optVoiceEnabled, els.optCaptions].forEach((el) => {
-      el.addEventListener("change", syncInputsToUI);
-    });
-
-    document.getElementById("tbAddSceneBtn").addEventListener("click", addScene);
-    document.getElementById("clearSceneBtn").addEventListener("click", () => {
-      scenes[activeSceneIdx] = { prompt: "", script: "", duration_sec: Number(els.optDuration.value) || 5, ugc_asset: "", camera_motion: els.optCamera.value };
-      pendingLocalFile = null;
-      pendingLocalUrl = "";
-      lastRenderedVideoUrl = "";
-      syncInputsToUI();
-    });
-
-    function addScene() {
-      scenes.push({
-        prompt: "",
-        script: "",
-        duration_sec: Number(els.optDuration.value) || 5,
-        ugc_asset: scenes[activeSceneIdx]?.ugc_asset || "",
-        camera_motion: els.optCamera.value,
-      });
-      activeSceneIdx = scenes.length - 1;
-      syncInputsToUI();
+    } else if (!run && mins > 5) {
+      job = null; store.set("studio_job", ""); status("Run nahi mila. Dobara try karein.", "err");
+    } else {
+      status(`${job.label} chal raha hai... ${mins} min ho gaye.`, "", run ? run.html_url : "");
     }
+  } catch (e) { status(e.message, "err"); }
+}
 
-    function estimateVoiceSec(text) {
-      const words = (text || "").trim().split(/\s+/).filter(Boolean).length;
-      if (!words) return 0;
-      return Math.max(1.5, words / (2.45 * (Number(els.optVoiceRate.value) || 1.05)) + 0.15);
-    }
+function link(text, href, cls = "btn alt") {
+  const a = document.createElement("a");
+  a.className = cls; a.textContent = text; a.href = href;
+  return a;
+}
 
-    function getSceneDur(sc) {
-      if (els.optVoiceEnabled.value === "true" && sc.script.trim()) {
-        return Number(estimateVoiceSec(sc.script).toFixed(1));
+async function loadGallery() {
+  const box = $("gallery");
+  try {
+    const releases = (await gh("/releases?per_page=100")).filter((r) => r.tag_name.startsWith("studio-"));
+    box.textContent = releases.length ? "" : "Abhi koi video nahi hai.";
+    for (const rel of releases) {
+      const asset = (n) => rel.assets.find((a) => a.name === n)?.browser_download_url;
+      if (!asset("video.mp4")) continue;
+      const card = document.createElement("div"); card.className = "card";
+      const video = document.createElement("video");
+      video.controls = true; video.preload = "none"; video.playsInline = true;
+      video.poster = asset("poster.jpg") || ""; video.src = asset("video.mp4");
+      const title = document.createElement("div"); title.textContent = rel.name || "Photo video";
+      const acts = document.createElement("div"); acts.className = "acts";
+      acts.append(link("⬇ 1080p", asset("video.mp4")));
+      if (asset("video_4k.mp4")) acts.append(link("⬇ 4K", asset("video_4k.mp4"), "btn"));
+      else {
+        const b = document.createElement("button");
+        b.textContent = "✨ 4K Upscale";
+        b.onclick = () => start(async () => ({ mode: "upscale", tag: rel.tag_name }), "4K upscale");
+        acts.append(b);
       }
-      return Number(sc.duration_sec || els.optDuration.value || 5);
+      card.append(video, title, acts);
+      box.append(card);
     }
+  } catch (e) { box.textContent = e.message; }
+}
 
-    const PROVIDER_HINTS = {
-      hf: "Needs a valid HF_TOKEN secret. Each 5s clip uses ~105s of the free daily GPU quota.",
-      kaggle: "Needs KAGGLE_USERNAME and KAGGLE_KEY secrets (phone-verified Kaggle account). 480-720p, a few minutes per clip.",
-      flux4k: "Fixed 3.4s silent 4K clip, uses your Kaggle weekly GPU quota. Without a photo: video from your prompt. With a photo: your photo moves using Photo Motion (the prompt is not used).",
-      premium: "Needs the FAL_KEY secret. Billed per second by fal.ai. Native 10s clips, realistic motion.",
-    };
-    const maxClipSec = () => (els.optProvider.value === "premium" ? 10 : 5);
-
-    function syncInputsToUI() {
-      const hint = document.getElementById("providerHint");
-      if (hint) hint.textContent = PROVIDER_HINTS[els.optProvider.value] || "";
-      document.getElementById("photoMotionField").classList.toggle("hidden", els.optProvider.value !== "flux4k");
-      const sc = scenes[activeSceneIdx] || scenes[0];
-      els.vidsPrompt.value = sc.prompt;
-      els.flowPrompt.value = sc.prompt;
-      els.vidsScript.value = sc.script;
-
-      const voiceOn = els.optVoiceEnabled.value === "true";
-      els.tbVoiceToggle.checked = voiceOn;
-      els.tbCcToggle.checked = els.optCaptions.value !== "false";
-      els.scriptWrap.classList.toggle("hidden", !voiceOn && aiMode !== "edit");
-      els.scriptTimingHint.textContent = `~${estimateVoiceSec(sc.script).toFixed(1)}s spoken`;
-
-      // Reference image display
-      let refPreviewUrl = "";
-      let refLabel = "";
-      if (pendingLocalFile && pendingLocalUrl) {
-        refPreviewUrl = pendingLocalUrl;
-        refLabel = pendingLocalFile.name;
-        els.ingSub.textContent = "Will auto-upload & animate on Generate";
-      } else if (sc.ugc_asset) {
-        refPreviewUrl = `https://raw.githubusercontent.com/${owner}/${repo}/main/assets/ugc/${encodeURIComponent(sc.ugc_asset)}`;
-        refLabel = sc.ugc_asset;
-        els.ingSub.textContent = "Selected from repo assets/ugc/";
-      }
-
-      els.ingEmpty.classList.toggle("hidden", Boolean(refLabel));
-      els.ingFilled.classList.toggle("hidden", !refLabel);
-      if (refLabel) {
-        els.ingThumb.src = refPreviewUrl;
-        els.ingName.textContent = refLabel;
-        els.flowRefThumb.src = refPreviewUrl;
-        els.flowRefThumb.classList.remove("hidden");
-        els.flowRefLabel.classList.add("hidden");
-      } else {
-        els.flowRefThumb.classList.add("hidden");
-        els.flowRefLabel.classList.remove("hidden");
-      }
-
-      // Bottom summary pill
-      const clipsN = Math.max(scenes.length, Number(els.optClips.value) || 1);
-      const dur = Number(els.optDuration.value) || 5;
-      const engShort = els.optEngine.value === "stock_exact" ? "Stock" : (els.optEngine.value === "ai_direct_t2v" ? "Wan 2.1" : "Wan 2.2");
-      const totalSel = Number(els.optTotal.value) || 0;
-      const lenText = totalSel > 0 ? `${totalSel}s total` : `x${clipsN} • ${dur}s`;
-      const pillText = `${engShort} • ${els.optAspect.value} • ${lenText}${voiceOn ? " • Voice" : ""} ▾`;
-      els.openClipSettingsBtn.textContent = pillText;
-      els.flowSettingsBtn.textContent = els.optProvider.value === "flux4k" ? `Flux + Wan 4K • ${els.optAspect.value} • 3.4s ▾` : pillText;
-
-      renderRepoChips();
-      renderTimeline();
-      updateCanvas();
-    }
-
-    function updateCanvas() {
-      const sc = scenes[activeSceneIdx] || scenes[0];
-      const asp = els.optAspect.value;
-      els.canvasFrame.className = "canvas-frame" + (asp === "16:9" ? " r169" : asp === "1:1" ? " r11" : "");
-
-      if (lastRenderedVideoUrl) {
-        els.canvasVideo.src = lastRenderedVideoUrl;
-        els.canvasVideo.classList.remove("hidden");
-        els.canvasRefImg.classList.add("hidden");
-        els.canvasPlaceholder.classList.add("hidden");
-        els.canvasCaption.classList.add("hidden");
-        return;
-      }
-
-      els.canvasVideo.classList.add("hidden");
-      let bgUrl = "";
-      if (pendingLocalFile && pendingLocalUrl && pendingLocalFile.type.startsWith("image/")) {
-        bgUrl = pendingLocalUrl;
-      } else if (sc.ugc_asset && /\.(jpg|jpeg|png|webp)$/i.test(sc.ugc_asset)) {
-        bgUrl = `https://raw.githubusercontent.com/${owner}/${repo}/main/assets/ugc/${encodeURIComponent(sc.ugc_asset)}`;
-      }
-      if (bgUrl) {
-        els.canvasRefImg.src = bgUrl;
-        els.canvasRefImg.classList.remove("hidden");
-      } else {
-        els.canvasRefImg.classList.add("hidden");
-      }
-
-      els.canvasPlaceholder.classList.toggle("hidden", Boolean(bgUrl));
-      if (!bgUrl) {
-        els.canvasPlaceholder.innerHTML = sc.prompt.trim()
-          ? `<strong>Scene ${activeSceneIdx + 1}</strong><br />${escapeHtml(sc.prompt.slice(0, 120))}`
-          : `<strong>Ready to generate</strong><br />Type your prompt &amp; optionally drop a UGC photo on the right, then click <strong>↑</strong>.`;
-      }
-
-      const showCap = els.optVoiceEnabled.value === "true" && els.optCaptions.value !== "false" && sc.script.trim();
-      els.canvasCaption.classList.toggle("hidden", !showCap);
-      if (showCap) els.canvasCaption.textContent = sc.script.trim().split(/\s+/).slice(0, 6).join(" ");
-    }
-
-    function renderTimeline() {
-      const total = scenes.reduce((acc, s) => acc + getSceneDur(s), 0);
-      els.tlTimeLabel.textContent = `00:00.0 / 00:${total.toFixed(1).padStart(4, "0")}`;
-      els.tbTimingSummary.textContent = `${scenes.length} scene${scenes.length > 1 ? "s" : ""} • ${total.toFixed(1)}s`;
-
-      els.tlScenes.innerHTML = scenes.map((s, idx) => `
-        <div class="tl-scene-card ${idx === activeSceneIdx ? "active" : ""}" onclick="selectScene(${idx})">
-          <div class="tl-scene-top">
-            <span>Scene ${idx + 1}</span>
-            <span>${getSceneDur(s).toFixed(1)}s</span>
-          </div>
-          <div class="tl-scene-txt">${escapeHtml(s.prompt || s.script || "Describe scene...")}</div>
-        </div>
-      `).join("") + `<button type="button" class="tl-add-btn" onclick="addSceneFromTl()" title="Add scene">+</button>`;
-    }
-
-    window.selectScene = (idx) => { activeSceneIdx = idx; lastRenderedVideoUrl = ""; syncInputsToUI(); };
-    window.addSceneFromTl = addScene;
-
-    function renderRepoChips() {
-      const activeAsset = scenes[activeSceneIdx]?.ugc_asset || "";
-      els.repoAssetChips.innerHTML = repoAssets.slice(0, 8).map((f) => `
-        <button type="button" class="repo-chip ${activeAsset === f.name ? "selected" : ""}" onclick="pickRepoAsset('${escapeHtml(f.name)}')">${escapeHtml(f.name)}</button>
-      `).join("");
-    }
-
-    window.pickRepoAsset = (name) => {
-      pendingLocalFile = null;
-      pendingLocalUrl = "";
-      scenes[activeSceneIdx].ugc_asset = scenes[activeSceneIdx].ugc_asset === name ? "" : name;
-      lastRenderedVideoUrl = "";
-      syncInputsToUI();
-    };
-
-    // Quick local timing preview
-    function playQuickPreview() {
-      if (lastRenderedVideoUrl) {
-        els.canvasVideo.play();
-        return;
-      }
-      if (previewTimer) clearInterval(previewTimer);
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-
-      const durs = scenes.map(getSceneDur);
-      const total = durs.reduce((a, b) => a + b, 0);
-      const start = Date.now();
-      let lastSpoken = -1;
-
-      previewTimer = setInterval(() => {
-        const elap = (Date.now() - start) / 1000;
-        if (elap >= total) {
-          clearInterval(previewTimer);
-          previewTimer = null;
-          els.tlTimeLabel.textContent = `00:00.0 / 00:${total.toFixed(1).padStart(4, "0")}`;
-          return;
-        }
-        els.tlTimeLabel.textContent = `00:${elap.toFixed(1).padStart(4, "0")} / 00:${total.toFixed(1).padStart(4, "0")}`;
-        let acc = 0;
-        for (let i = 0; i < scenes.length; i++) {
-          if (elap < acc + durs[i]) {
-            if (i !== activeSceneIdx) {
-              activeSceneIdx = i;
-              syncInputsToUI();
-            }
-            if (i !== lastSpoken) {
-              lastSpoken = i;
-              if (els.optVoiceEnabled.value === "true" && scenes[i].script.trim() && "speechSynthesis" in window) {
-                const u = new SpeechSynthesisUtterance(scenes[i].script);
-                u.lang = els.optLanguage.value === "hi" ? "hi-IN" : "en-US";
-                u.rate = Number(els.optVoiceRate.value) || 1.05;
-                window.speechSynthesis.speak(u);
-              }
-            }
-            break;
-          }
-          acc += durs[i];
-        }
-      }, 100);
-    }
-    document.getElementById("tlPlayBtn").addEventListener("click", playQuickPreview);
-    document.getElementById("vidsPlayBtnTop").addEventListener("click", playQuickPreview);
-
-    function setStatus(html, kind = "warn") {
-      [els.vidsStatusPill, els.flowStatusBanner].forEach((el) => {
-        el.className = `canvas-status-pill show ${kind}`;
-        el.innerHTML = html;
-      });
-    }
-
-    async function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result).split(",")[1] || "");
-        r.onerror = () => reject(new Error(
-          `Could not read "${file.name}". The file may have moved, become unavailable, or be stored online only. Select it again; if it still fails, download or copy it to your device first.`
-        ));
-        r.onabort = () => reject(new Error(`Reading "${file.name}" was cancelled. Select it again and retry.`));
-        try {
-          r.readAsDataURL(file);
-        } catch {
-          reject(new Error(
-            `Could not read "${file.name}". Select it again; if it still fails, download or copy it to your device first.`
-          ));
-        }
-      });
-    }
-
-    async function autoUploadPhotoIfPending(token) {
-      if (!pendingLocalFile) return "";
-      const safeName = pendingLocalFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      if (pendingLocalFile.size > 24 * 1024 * 1024) {
-        throw new Error(`${pendingLocalFile.name} is over 24 MB.`);
-      }
-      setStatus(`Uploading ${escapeHtml(safeName)} to repo...`, "warn");
-      const content = await fileToBase64(pendingLocalFile);
-      const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
-      let sha;
-      const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
-      if (check.ok) sha = (await check.json()).sha;
-      const putRes = await fetch(apiUrl, {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
-        body: JSON.stringify({ message: `Upload ingredient ${safeName}`, content, branch: "main", ...(sha ? { sha } : {}) }),
-      });
-      if (!putRes.ok) {
-        const responseText = await putRes.text();
-        let apiMessage = "";
-        try {
-          apiMessage = JSON.parse(responseText).message || "";
-        } catch {
-          apiMessage = responseText.slice(0, 200);
-        }
-        const guidance = githubAuthHelp(putRes.status);
-        throw new Error([`Photo upload failed (${putRes.status}).`, guidance, apiMessage].filter(Boolean).join(" "));
-      }
-      scenes[activeSceneIdx].ugc_asset = safeName;
-      pendingLocalFile = null;
-      await loadRepoAssets();
-      return safeName;
-    }
-
-    let generationBusy = false;
-    async function triggerGeneration() {
-      if (generationBusy) return;
-      const token = els.ghTokenInput.value.trim();
-      if (!token) {
-        document.getElementById("setupModal").classList.remove("hidden");
-        setStatus("Add your GitHub token first in Cloud Setup.", "warn");
-        return;
-      }
-      const hasPrompt = scenes.some((s) => s.prompt.trim() || s.script.trim() || s.ugc_asset) || Boolean(pendingLocalFile);
-      if (!hasPrompt) {
-        setStatus("Enter a prompt (or attach a photo) first.", "err");
-        return;
-      }
-
-      const flux4k = els.optProvider.value === "flux4k";
-      const fluxPrompt = scenes.map((s) => s.prompt.trim()).filter(Boolean).join(", ");
-      const fluxAsset = scenes[activeSceneIdx]?.ugc_asset || scenes.find((s) => s.ugc_asset)?.ugc_asset || "";
-      const fluxPhoto = pendingLocalFile ? pendingLocalFile.name : fluxAsset;
-      if (flux4k && !fluxPrompt && !fluxPhoto) {
-        setStatus("Type a prompt or attach a photo first.", "err");
-        return;
-      }
-      if (flux4k && fluxPhoto && !/\.(jpg|jpeg|png|webp)$/i.test(fluxPhoto)) {
-        setStatus("Flux + Wan 4K needs a JPG, PNG or WEBP photo as reference.", "err");
-        return;
-      }
-
-      generationBusy = true;
-      els.vidsGenerateBtn.disabled = true;
-      els.flowGenerateBtn.disabled = true;
-
-      try {
-        const uploaded = await autoUploadPhotoIfPending(token);
-
-        const voiceOn = els.optVoiceEnabled.value === "true";
-        const engine = els.optEngine.value;
-        const clipsRequested = Number(els.optClips.value) || 1;
-        const capStyle = els.optCaptions.value;
-
-        const totalSel = Number(els.optTotal.value) || 0;
-        let workingScenes = scenes.map((s) => ({ ...s }));
-        let dur = Number(els.optDuration.value) || 5;
-        if (totalSel > 0) {
-          // Split the requested length into linked clips (max 5s free engines, 10s premium).
-          const n = workingScenes.length === 1 ? Math.max(1, Math.ceil(totalSel / maxClipSec())) : workingScenes.length;
-          dur = Number((totalSel / n).toFixed(2));
-          if (workingScenes.length === 1 && n > 1) {
-            workingScenes = Array.from({ length: n }, (_, i) => ({ ...workingScenes[0], continue_from_prev: i > 0 }));
-          }
-        } else if (workingScenes.length === 1 && clipsRequested > 1) {
-          const base = workingScenes[0];
-          workingScenes = Array.from({ length: clipsRequested }, (_, i) => ({
-            ...base,
-            continue_from_prev: i > 0,
-          }));
-        }
-
-        const storyboard = workingScenes.map((s, idx) => ({
-          index: idx + 1,
-          narration: voiceOn ? s.script.trim() : "",
-          visual_prompt: s.prompt.trim(),
-          duration_mode: voiceOn && s.script.trim() ? "auto_voice" : "strict",
-          duration_sec: dur,
-          camera_motion: s.camera_motion || els.optCamera.value,
-          transition: idx > 0 && s.continue_from_prev ? "none" : "fade",
-          visual_source: s.ugc_asset ? "ugc_asset" : engine,
-          ugc_asset: s.ugc_asset || "",
-          continue_from_prev: Boolean(s.continue_from_prev || (aiMode === "extend" && idx > 0)),
-          seed: 42100 + idx * 31,
-        }));
-
-        const topicSummary = storyboard.map((s) => s.visual_prompt || s.narration).filter(Boolean).join(" | ").slice(0, 220) || "FlowStudio Video";
-        const extra = {
-          generation_mode: "flow_studio",
-          script_locked: true,
-          voiceover_enabled: voiceOn,
-          refine_action_prompts: true,
-          style_anchor: els.optStyleAnchor.value.trim(),
-          visual_source: engine,
-          default_ugc_asset: scenes[activeSceneIdx]?.ugc_asset || "",
-          default_scene_duration: dur,
-          total_duration_sec: totalSel,
-          video_engine: els.optProvider.value,
-          voice_rate: Number(els.optVoiceRate.value) || 1.05,
-          subtitle_style: capStyle === "false" ? "karaoke_highlight" : capStyle,
-          bgm_enabled: els.optBgm.value === "true",
-          bgm_volume: 0.14,
-          storyboard,
-        };
-
-        const inputs = {
-          video_topic: topicSummary,
-          video_language: els.optLanguage.value,
-          voice_name: "",
-          video_aspect: els.optAspect.value,
-          subtitle_enabled: String(voiceOn && capStyle !== "false"),
-          subtitle_style: extra.subtitle_style,
-          video_transition: "fade",
-          voice_rate: String(extra.voice_rate.toFixed(2)),
-          bgm_enabled: String(extra.bgm_enabled),
-          extra_options: JSON.stringify(extra),
-        };
-
-        const workflowFile = flux4k ? "flux-wan-4k.yml" : WORKFLOW_FILE;
-        const payload = flux4k
-          ? (fluxPhoto
-              ? { ref_photo: uploaded || fluxAsset, motion: document.getElementById("optPhotoMotion").value, aspect: els.optAspect.value }
-              : { photo_prompt: fluxPrompt, aspect: els.optAspect.value })
-          : inputs;
-        setStatus("Starting AI video generation on GitHub Cloud...", "warn");
-        const dispatchTime = Date.now() - 5000;
-        const res = await fetch(
-          `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${workflowFile}/dispatches`,
-          {
-            method: "POST",
-            headers: {
-              Accept: "application/vnd.github+json",
-              Authorization: `Bearer ${token}`,
-              "X-GitHub-Api-Version": "2022-11-28",
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ ref: "main", inputs: payload }),
-          }
-        );
-        if (res.status !== 204) {
-          const txt = await res.text();
-          throw new Error([githubAuthHelp(res.status), `GitHub API ${res.status}: ${txt.slice(0, 160)}`].filter(Boolean).join(" "));
-        }
-
-        const targetSec = totalSel > 0 ? totalSel : storyboard.reduce((a, x) => a + (x.duration_sec || 5), 0);
-        const estSec = flux4k ? 2100
-          : els.optProvider.value === "kaggle" ? 420 + Math.ceil(targetSec / 5) * 240
-          : els.optProvider.value === "premium" ? 60 + Math.ceil(targetSec / 5) * 90
-          : 75 + Math.ceil(targetSec / 5) * 70;
-        genCloudText = flux4k ? "Generating 4K video on Kaggle..." : `Generating ${targetSec}s video in cloud...`;
-        genKind = "ok";
-        startGenTimer(estSec);
-        startPolling(token, dispatchTime, workflowFile);
-      } catch (err) {
-        stopGenTimer();
-        setStatus(escapeHtml(err.message), "err");
-        generationBusy = false; els.vidsGenerateBtn.disabled = false;
-        els.flowGenerateBtn.disabled = false;
-      }
-    }
-
-    els.vidsGenerateBtn.addEventListener("click", triggerGeneration);
-    els.flowGenerateBtn.addEventListener("click", triggerGeneration);
-
-    let genTimer = null;
-    let genStartMs = 0;
-    let genEtaSec = 0;
-    let genCloudText = "";
-    let genKind = "warn";
-    const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
-    function renderTimer() {
-      const el = Math.max(0, (Date.now() - genStartMs) / 1000);
-      const eta = genEtaSec > 0 ? ` / ~${fmtClock(Math.max(genEtaSec, el))}` : "";
-      setStatus(`${genCloudText} &nbsp;⏱ <strong>${fmtClock(el)}${eta}</strong>`, genKind);
-    }
-    function startGenTimer(estimatedSec) {
-      stopGenTimer();
-      genStartMs = Date.now();
-      genEtaSec = estimatedSec;
-      genTimer = setInterval(renderTimer, 1000);
-      renderTimer();
-    }
-    function stopGenTimer() {
-      if (genTimer) clearInterval(genTimer);
-      genTimer = null;
-    }
-
-    function startPolling(token, sinceMs, workflowFile) {
-      if (pollTimer) clearInterval(pollTimer);
-      let tries = 0;
-      pollTimer = setInterval(async () => {
-        tries += 1;
-        if (tries > (workflowFile === WORKFLOW_FILE ? 120 : 1800)) {
-          clearInterval(pollTimer);
-          stopGenTimer();
-          generationBusy = false; els.vidsGenerateBtn.disabled = false;
-          els.flowGenerateBtn.disabled = false;
-          return;
-        }
-        try {
-          const res = await fetch(
-            `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${workflowFile}/runs?per_page=5`,
-            { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` } }
-          );
-          if (!res.ok) return;
-          const data = await res.json();
-          const run = (data.workflow_runs || []).find((r) => new Date(r.created_at).getTime() >= sinceMs);
-          if (!run) return;
-          if (run.status === "completed") {
-            clearInterval(pollTimer);
-            stopGenTimer();
-            const tookSec = Math.round((Date.now() - genStartMs) / 1000);
-            generationBusy = false; els.vidsGenerateBtn.disabled = false;
-            els.flowGenerateBtn.disabled = false;
-            if (run.conclusion === "success") {
-              setStatus(`Video ready in ${fmtClock(tookSec)}! <a href="${run.html_url}" target="_blank" rel="noopener">Run #${run.run_number}</a> ${workflowFile === WORKFLOW_FILE ? "&nbsp;(if parts look still/blurry, open Logs: the free GPU quota ran out)" : ""}`, "ok");
-              setTimeout(async () => {
-                await loadGallery(true);
-              }, 1500);
-            } else {
-              setStatus(`Run #${run.run_number} ${run.conclusion}. <a href="${run.html_url}" target="_blank" rel="noopener">View logs</a>`, "err");
-            }
-          } else {
-            genCloudText = `Cloud status: <strong>${run.status}</strong> (Run #${run.run_number}) — <a href="${run.html_url}" target="_blank" rel="noopener">Logs</a>`;
-            genKind = "warn";
-            renderTimer();
-          }
-        } catch {}
-      }, 6000);
-    }
-
-    async function loadRepoAssets() {
-      try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc`);
-        if (!res.ok) return;
-        const items = await res.json();
-        repoAssets = items.filter((f) => /\.(jpg|jpeg|png|webp|mp4|mov|webm)$/i.test(f.name));
-        renderRepoChips();
-      } catch {}
-    }
-
-    async function loadGallery(autoLoadNewest = false) {
-      try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=12`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const releases = await res.json();
-        const videos = releases
-          .map((r) => ({ release: r, asset: (r.assets || []).find((a) => a.name === "video_4k.mp4") || (r.assets || []).find((a) => a.name.endsWith(".mp4")) }))
-          .filter((x) => x.asset);
-
-        if (autoLoadNewest && videos.length) {
-          lastRenderedVideoUrl = videos[0].asset.browser_download_url;
-          updateCanvas();
-        }
-
-        if (!videos.length) {
-          els.galleryGrid.innerHTML = `<div style="font-size:13px;color:var(--vids-muted);">No generated videos yet.</div>`;
-          return;
-        }
-        els.galleryGrid.innerHTML = videos.map(({ release, asset }) => `
-          <div class="reel-card">
-            <video controls preload="metadata" src="${asset.browser_download_url}"></video>
-            <div class="reel-meta">
-              <strong style="line-height:1.3;">${escapeHtml(release.name || release.tag_name)}</strong>
-              <span style="color:var(--vids-muted);">${(asset.size / (1024 * 1024)).toFixed(1)} MB • ${new Date(release.published_at).toLocaleDateString()}</span>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-sm btn-soft" onclick="loadVideoOnStage('${asset.browser_download_url}')">Play on Stage</button>
-                <a class="btn btn-sm" href="${asset.browser_download_url}" download="${asset.name}">Download</a>
-                <button type="button" class="btn btn-sm" style="color:var(--err);" onclick="deleteRelease(${release.id}, '${escapeHtml(release.tag_name)}', this)">Delete</button>
-              </div>
-            </div>
-          </div>
-        `).join("");
-      } catch (err) {
-        els.galleryGrid.innerHTML = `<div style="font-size:13px;color:var(--err);">${escapeHtml(err.message)}</div>`;
-      }
-    }
-
-    window.loadVideoOnStage = (url) => {
-      lastRenderedVideoUrl = url;
-      document.getElementById("projectsModal").classList.add("hidden");
-      currentView = "vids";
-      els.vidsShell.classList.remove("hidden");
-      els.flowShell.classList.add("hidden");
-      document.querySelectorAll(".view-pill").forEach((b) => b.classList.toggle("active", b.dataset.view === "vids"));
-      updateCanvas();
-      els.canvasVideo.play().catch(() => {});
-    };
-
-    window.deleteRelease = async (id, tag, btn) => {
-      const token = els.ghTokenInput.value.trim();
-      if (!token) {
-        document.getElementById("setupModal").classList.remove("hidden");
-        return;
-      }
-      if (!confirm(`Delete ${tag}?`)) return;
-      btn.disabled = true;
-      try {
-        await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/${id}`, {
-          method: "DELETE",
-          headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` },
-        });
-        await loadGallery();
-      } catch {
-        btn.disabled = false;
-      }
-    };
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-      })[c]);
-    }
-
-    syncInputsToUI();
-    loadRepoAssets();
-  </script>
+loadGallery();
+poll();
+setInterval(poll, 20000);
+</script>
 </body>
 </html>
