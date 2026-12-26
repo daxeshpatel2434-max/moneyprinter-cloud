@@ -3,358 +3,246 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ad Studio — UGC ads AI se</title>
+<title>AI Video Studio</title>
 <style>
-  :root{--bg:#08080c;--card:#12121a;--line:#262635;--text:#f4f4f8;--mute:#9b9bb0;--g:linear-gradient(120deg,#8b5cf6,#ec4899 55%,#f59e0b)}
+  :root{--bg:#0d0f17;--card:#171a26;--line:#2a2f42;--text:#eef0f7;--mute:#9aa1b5;--accent:#7c5cff;--ok:#3ecf8e;--err:#ff6b7a}
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(900px 420px at 50% -120px,#2a1650,transparent),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-  main{max-width:960px;margin:0 auto;padding:18px 16px 60px}
-  nav{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-  nav a{color:var(--mute);text-decoration:none;font-size:13px;margin-left:14px}
-  .brand{font-weight:800;font-size:18px}
-  h1{font-size:clamp(30px,7vw,52px);line-height:1.08;margin:34px 0 8px;letter-spacing:-1px}
-  h1 span{background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
-  h2{margin:0 0 4px;font-size:19px}
-  .sub{color:var(--mute);margin:0 0 20px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px}
-  label{display:block;color:var(--mute);font-size:13px;margin:12px 0 5px}
-  input,select,textarea{width:100%;background:#0b0b12;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px;font:inherit}
-  textarea{min-height:104px;resize:vertical}
-  input[type=checkbox]{width:auto;margin-right:8px}
-  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-  button,.btn{border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:650;cursor:pointer;color:#fff;background:#232334;text-decoration:none;display:inline-block;text-align:center}
-  .primary{background:var(--g);width:100%;margin-top:16px;font-size:16px}
-  button:disabled{opacity:.45;cursor:default}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chips button{padding:6px 12px;font-size:13px;font-weight:500}
-  .note{color:var(--mute);font-size:12.5px;margin:8px 0 0}
-  #status{position:sticky;bottom:10px;z-index:5}#status.err{border-color:#ff6b7a}#status.ok{border-color:#3ecf8e}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+  main{max-width:880px;margin:0 auto;padding:16px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  h1{font-size:22px;margin:8px 0}
+  h2{font-size:17px;margin:24px 0 8px}
+  a{color:#b3a2ff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+  label{display:block;color:var(--mute);font-size:13px;margin:10px 0 4px}
+  textarea,select,input{width:100%;background:#0f111a;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+  textarea{min-height:76px;resize:vertical}
+  button,.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+  button.alt,.btn.alt{background:#262b3d}
+  button:disabled{opacity:.5;cursor:default}
+  .tabs{display:flex;gap:8px}.tabs button{flex:1;background:#262b3d}.tabs button.on{background:var(--accent)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:560px){.row{grid-template-columns:1fr}}
+  #go{width:100%;margin-top:14px;font-size:17px}
   .hidden{display:none!important}
-  #library{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px}
-  #library .card{margin:0;padding:10px;display:flex;flex-direction:column;gap:8px}
-  #library img,#library video,.preview{width:100%;max-height:430px;object-fit:contain;border-radius:12px;background:#000}
-  .acts{display:flex;gap:8px;flex-wrap:wrap}.acts>*{flex:1;font-size:13px;padding:9px}
+  .note{color:var(--mute);font-size:13px;margin:8px 0 0}
+  #status.ok{border-color:var(--ok)}#status.err{border-color:var(--err)}
+  #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  #gallery .card{margin:0;display:flex;flex-direction:column;gap:8px}
+  video{width:100%;max-height:420px;border-radius:10px;background:#000}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}.acts>*{flex:1}
 </style>
 </head>
 <body>
 <main>
-  <nav>
-    <div class="brand">✦ Ad Studio</div>
-    <div><a href="studio.html">Free studio</a><a href="classic.html">Purani site</a></div>
-  </nav>
-  <h1>Apni photo se <span>advertisement</span> banayein</h1>
-  <p class="sub">Photo + prompt → 4K image → video audio ke saath → download. Google Gemini par chalta hai.</p>
+  <header><h1>🎬 AI Video Studio</h1><a href="classic.html">Purani site</a></header>
+  <p class="note">10 second ki 1080p video banayein. Pasand aaye to 4K mein upscale karein. (Audio nahi hota.)</p>
 
   <details class="card" id="setup">
-    <summary>⚙️ Setup (ek baar)</summary>
-    <label for="key">Gemini API key (<a style="color:#c4b5fd" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">AI Studio</a> se)</label>
-    <input id="key" type="password" autocomplete="off" placeholder="API key">
-    <label for="token">GitHub token (sirf free 4K upscale ke liye, optional)</label>
+    <summary>⚙️ GitHub token (sirf ek baar)</summary>
+    <label for="token">Is repo ka fine-grained token: Contents aur Actions, dono "Read and write"</label>
     <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
-    <div class="row">
-      <div><label for="imageModel">Image model</label><select id="imageModel"><option>gemini-3.1-flash-image</option></select></div>
-      <div><label for="videoModel">Video model</label><input id="videoModel" value="gemini-omni-1.2-flash"></div>
-    </div>
-    <div class="acts" style="margin-top:12px"><button id="save">Save karein</button><button id="forget">Keys hatayein</button></div>
-    <p class="note">Keys sirf isi browser mein save hoti hain. Shared phone par use na karein. Google Cloud mein budget alert lagayein.</p>
+    <div class="acts" style="margin-top:8px"><button id="saveToken">Save</button><button class="alt" id="clearToken">Hatayein</button></div>
+    <p class="note">Token sirf isi browser mein save hota hai.</p>
   </details>
 
   <section class="card">
-    <h2>1 · Ad image (4K)</h2>
-    <p class="note">Photo daalein to wahi chehra rahega; bina photo ke sirf prompt se image banegi.</p>
-    <div class="row">
-      <div><label for="person">Aapki UGC photo (optional)</label><input id="person" type="file" accept="image/jpeg,image/png,image/webp"></div>
-      <div><label for="product">Product photo (optional)</label><input id="product" type="file" accept="image/jpeg,image/png,image/webp"></div>
+    <div class="tabs">
+      <button type="button" id="tabText" class="on">✍️ Text se video</button>
+      <button type="button" id="tabPhoto">🖼️ Photo se video</button>
     </div>
-    <label for="imagePrompt">Image mein kya chahiye</label>
-    <textarea id="imagePrompt" placeholder="Same person holding the product in a cozy room, warm light, premium Instagram ad"></textarea>
-    <div class="row">
-      <div><label for="imageRatio">Shape</label><select id="imageRatio"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:5</option></select></div>
-      <div><label for="imageSize">Quality</label><select id="imageSize"><option>4K</option><option>2K</option><option>1K</option></select></div>
-    </div>
-    <button class="primary" id="makeImage">✨ Image banayein</button>
-  </section>
 
-  <section class="card">
-    <h2>2 · Ad video</h2>
-    <p class="note">Audio apne aap banta hai. Jo awaaz, music ya dialogue chahiye, prompt mein likhein.</p>
-    <label for="frame">Shuruaati image (library se "Video banayein" dabayein, ya yahan upload karein)</label>
-    <input id="frame" type="file" accept="image/jpeg,image/png,image/webp">
-    <img id="framePreview" class="preview hidden" alt="Chuni hui image">
-    <label for="videoPrompt">Video mein kya ho</label>
-    <textarea id="videoPrompt" placeholder="She smiles, lifts the bottle to the camera and says &quot;Try it today!&quot; Soft upbeat music."></textarea>
-    <div class="chips" id="chips"></div>
-    <div class="row">
-      <div><label for="duration">Time</label><select id="duration"></select></div>
-      <div><label for="videoRatio">Shape</label><select id="videoRatio"><option>9:16</option><option>16:9</option></select></div>
-      <div><label for="resolution">Quality</label><select id="resolution"><option value="1080p">1080p</option><option value="4k">4K</option><option value="720p">720p (sasta)</option></select></div>
+    <div id="textBox">
+      <label for="prompt">Video mein kya dikhe (English mein best)</label>
+      <textarea id="prompt" placeholder="A young man rides a bike on a mountain road at golden hour, cinematic"></textarea>
+      <label for="prompt2">Agle 5 second mein kya ho (optional)</label>
+      <textarea id="prompt2" placeholder="He stops near a cliff, takes off his helmet and smiles"></textarea>
     </div>
-    <p class="note" id="cost"></p>
-    <button class="primary" id="makeVideo">🎬 Video banayein</button>
-  </section>
 
-  <label class="card" style="display:block"><input type="checkbox" id="consent">Upload ki hui photo meri hai, ya us vyakti (18+) ki ijazat mere paas hai.</label>
+    <div id="photoBox" class="hidden">
+      <label for="photo">Apni photo (JPG, PNG, WEBP)</label>
+      <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+      <div class="row">
+        <div><label for="motion">Pehle 5 second</label><select id="motion"></select></div>
+        <div><label for="motion2">Agle 5 second</label><select id="motion2"></select></div>
+      </div>
+      <p class="note">⚠️ Repo public hai: upload ki hui photo aur video koi bhi dekh sakta hai. Sirf apni ya ijazat wali photo daalein.</p>
+    </div>
+
+    <label for="aspect">Shape</label>
+    <select id="aspect">
+      <option value="9:16">9:16 — Reel / Shorts</option>
+      <option value="16:9">16:9 — YouTube</option>
+      <option value="1:1">1:1 — Square</option>
+    </select>
+    <label for="quality">Speed</label>
+    <select id="quality">
+      <option value="best">Best motion — lagbhag 70 minute</option>
+      <option value="fast">Fast — andaazan 40 minute (motion thoda kam ho sakta hai)</option>
+    </select>
+    <button id="go">Video banayein</button>
+  </section>
 
   <section class="card hidden" id="status" aria-live="polite"></section>
 
-  <section class="card">
-    <h2>3 · Library</h2>
-    <p class="note">Is browser mein save hoti hai. Zaroori files download kar lein.</p>
-    <div id="library"></div>
-  </section>
+  <h2>Aapki videos</h2>
+  <div id="gallery"></div>
 </main>
 <script>
-const API = "https://generativelanguage.googleapis.com/v1beta";
 const REPO = "daxeshpatel2434-max/moneyprinter-cloud";
-const PRICE = { "720p": 0.07, "1080p": 0.104, "4k": 0.209 };
+const API = `https://api.github.com/repos/${REPO}`;
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
   set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} },
 };
+const MOTIONS = [["push_in", "Camera dheere paas aaye"], ["walk", "Camera ki taraf chale"], ["turn_smile", "Mud kar muskuraye"],
+  ["wave", "Haath hilaye"], ["breeze", "Tez hawa"], ["orbit", "Camera chaaron taraf ghoome"]];
+for (const id of ["motion", "motion2"]) for (const [v, t] of MOTIONS) $(id).add(new Option(t, v));
+$("motion2").value = "turn_smile";
 
-/* ---------- library (IndexedDB, falls back to memory) ---------- */
-const memory = [];
-let dbPromise;
-function db() {
-  dbPromise ||= new Promise((ok, fail) => {
-    const r = indexedDB.open("adstudio", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("items", { keyPath: "id" });
-    r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error);
-  });
-  return dbPromise;
-}
-async function dbRun(mode, fn) {
-  const d = await db();
-  return new Promise((ok, fail) => {
-    const tx = d.transaction("items", mode), req = fn(tx.objectStore("items"));
-    tx.oncomplete = () => ok(req.result); tx.onerror = () => fail(tx.error);
-  });
-}
-async function saveItem(item) {
-  try { await dbRun("readwrite", (s) => s.put(item)); } catch { memory.push(item); }
-}
-async function allItems() {
-  let items = [];
-  try { items = await dbRun("readonly", (s) => s.getAll()); } catch {}
-  return [...items, ...memory].sort((a, b) => b.id - a.id);
-}
-async function removeItem(id) {
-  try { await dbRun("readwrite", (s) => s.delete(id)); } catch {}
-  const i = memory.findIndex((m) => m.id === id);
-  if (i >= 0) memory.splice(i, 1);
-}
+let photoMode = false, busy = false;
+let job = null;
+try { job = JSON.parse(store.get("studio_job") || "null"); } catch {}
 
-/* ---------- helpers ---------- */
-function status(text, kind = "") {
-  const box = $("status"); box.className = `card ${kind}`; box.textContent = text;
+function setTab(photo) {
+  photoMode = photo;
+  $("tabPhoto").classList.toggle("on", photo); $("tabText").classList.toggle("on", !photo);
+  $("photoBox").classList.toggle("hidden", !photo); $("textBox").classList.toggle("hidden", photo);
 }
-const toBase64 = (blob) => new Promise((ok, fail) => {
-  const r = new FileReader();
-  r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => fail(new Error("File padh nahi paye."));
-  r.readAsDataURL(blob);
-});
-function fromBase64(data, type) {
-  const bin = atob(data), bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type });
-}
-async function google(path, body) {
-  const key = store.get("ad_gemini_key");
-  if (!key) { $("setup").open = true; throw new Error("Pehle Setup mein Gemini API key save karein."); }
-  const res = await fetch(`${API}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const message = data.error?.message || `HTTP ${res.status}`;
-    const err = new Error(res.status === 429 ? `Limit ya credits khatam: ${message}` : `Google: ${message}`);
-    err.status = res.status; throw err;
+$("tabText").onclick = () => setTab(false);
+$("tabPhoto").onclick = () => setTab(true);
+
+$("token").value = store.get("crs_gh_token");
+$("setup").open = !$("token").value;
+$("saveToken").onclick = () => { store.set("crs_gh_token", $("token").value.trim()); $("setup").open = false; loadGallery(); };
+$("clearToken").onclick = () => { store.set("crs_gh_token", ""); $("token").value = ""; };
+
+function status(text, kind = "", link = "") {
+  const box = $("status");
+  box.className = `card ${kind}`;
+  box.textContent = text;
+  if (link) {
+    const a = document.createElement("a");
+    a.href = link; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Details";
+    box.append(" ", a);
   }
-  return data;
-}
-function needConsent(files) {
-  if (files.some(Boolean) && !$("consent").checked) throw new Error("Photo use karne se pehle neeche wala ijazat box tick karein.");
-}
-let working = false;
-async function run(fn) {
-  if (working) return;
-  working = true; $("makeImage").disabled = $("makeVideo").disabled = true;
-  try { await fn(); }
-  catch (e) { status(e.message, "err"); }
-  finally { working = false; $("makeImage").disabled = $("makeVideo").disabled = false; }
 }
 
-/* ---------- step 1: image ---------- */
-async function inline(file) {
-  return { inline_data: { mime_type: file.type || "image/jpeg", data: await toBase64(file) } };
-}
-$("makeImage").onclick = () => run(async () => {
-  const person = $("person").files[0], product = $("product").files[0], prompt = $("imagePrompt").value.trim();
-  if (!prompt) throw new Error("Likhiye ki image mein kya chahiye.");
-  needConsent([person, product]);
-  let text = prompt;
-  if (person) text += "\nUse the person in the first attached photo and keep their face and identity unchanged.";
-  if (product) text += `\nFeature the product from the ${person ? "second" : "first"} attached photo exactly as it looks.`;
-  const parts = [{ text }];
-  for (const f of [person, product]) if (f) parts.push(await inline(f));
-  const size = { aspectRatio: $("imageRatio").value, imageSize: $("imageSize").value };
-  const path = `/models/${$("imageModel").value}:generateContent`;
-  status("Image ban rahi hai... (1-2 minute lag sakte hain)");
-  const body = (config) => ({ contents: [{ parts }], generationConfig: { responseModalities: ["TEXT", "IMAGE"], ...config } });
-  let data;
-  try { data = await google(path, body({ imageConfig: size })); }
-  catch (e) {
-    if (e.status !== 400 || !/imageConfig|unknown name/i.test(e.message)) throw e;
-    data = await google(path, body({ responseFormat: { image: size } }));
-  }
-  const out = (data.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought);
-  const img = out.map((p) => p.inlineData || p.inline_data).find(Boolean);
-  if (!img) {
-    const why = out.map((p) => p.text).filter(Boolean).join(" ") || data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || "koi wajah nahi batayi";
-    throw new Error(`Google ne image nahi banayi: ${why}`);
-  }
-  const type = img.mimeType || img.mime_type || "image/png";
-  await saveItem({ id: Date.now(), kind: "image", blob: fromBase64(img.data, type), prompt });
-  status("Image ban gayi. Library mein dekhein.", "ok");
-  render();
-});
-
-/* ---------- step 2: video ---------- */
-let chosenFrame = null;
-function setFrame(blob) {
-  chosenFrame = blob;
-  const img = $("framePreview");
-  if (img.src) URL.revokeObjectURL(img.src);
-  if (blob) img.src = URL.createObjectURL(blob);
-  img.classList.toggle("hidden", !blob);
-}
-$("frame").onchange = () => setFrame($("frame").files[0] || null);
-
-async function finishVideo(job) {
-  for (let tries = 0; tries < 180; tries++) {
-    const it = await google(`/interactions/${job.id}`);
-    if (it.status === "completed") {
-      const video = (it.steps || []).filter((s) => s.type === "model_output").flatMap((s) => s.content || []).find((c) => c.type === "video");
-      if (!video?.data) { store.set("ad_job", ""); throw new Error("Google ne video nahi lautayi (filter ne roka ho sakta hai)."); }
-      await saveItem({ id: Date.now(), kind: "video", blob: fromBase64(video.data, video.mime_type || "video/mp4"), prompt: job.prompt });
-      store.set("ad_job", "");
-      status("Video ban gayi. Library se download karein.", "ok");
-      return render();
-    }
-    if (it.status && it.status !== "in_progress") {
-      store.set("ad_job", "");
-      throw new Error(`Video nahi bani (${it.status}). ${it.error?.message || ""}`);
-    }
-    status(`Video ban rahi hai... ${Math.round((Date.now() - job.since) / 1000)} second`);
-    await new Promise((r) => setTimeout(r, 8000));
-  }
-  throw new Error("Bahut der ho gayi. Page refresh karke dobara dekhein.");
-}
-
-$("makeVideo").onclick = () => run(async () => {
-  const prompt = $("videoPrompt").value.trim();
-  if (!prompt) throw new Error("Likhiye ki video mein kya ho.");
-  needConsent([chosenFrame]);
-  const input = [];
-  if (chosenFrame) input.push({ type: "image", mime_type: chosenFrame.type || "image/jpeg", data: await toBase64(chosenFrame) });
-  input.push({ type: "text", text: prompt });
-  status("Google ko bhej rahe hain...");
-  const made = await google("/interactions", {
-    model: $("videoModel").value.trim(), input, background: true,
-    response_format: { type: "video", aspect_ratio: $("videoRatio").value, resolution: $("resolution").value, duration: `${$("duration").value}s` },
-  });
-  const job = { id: made.id, prompt, since: Date.now() };
-  store.set("ad_job", JSON.stringify(job));
-  await finishVideo(job);
-});
-
-/* ---------- free 4K upscale on Kaggle (needs GitHub) ---------- */
-async function upscale(item) {
+async function gh(path, options = {}) {
   const token = store.get("crs_gh_token");
-  if (!token) { $("setup").open = true; throw new Error("Free 4K upscale ke liye Setup mein GitHub token save karein."); }
-  if (item.blob.size > 24 * 1024 * 1024) throw new Error("Video 24 MB se badi hai. Seedha 4K quality chun kar banayein.");
-  if (!confirm("Upscale ke liye yeh video aapke PUBLIC GitHub repo mein upload hogi, koi bhi dekh sakta hai. Aage badhein?")) return;
-  const gh = async (path, method, body) => {
-    const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
-      method, body: JSON.stringify(body), headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new Error(`GitHub error ${res.status}. Token mein Contents aur Actions write permission chahiye.`);
-  };
-  const name = `ad-${item.id}.mp4`;
-  status("Video upload ho rahi hai...");
-  await gh(`/contents/assets/ugc/${name}`, "PUT", { message: `Upload ${name}`, branch: "main", content: await toBase64(item.blob) });
-  await gh("/actions/workflows/studio.yml/dispatches", "POST", { ref: "main", inputs: { mode: "upscale", file: name } });
-  status("4K upscale shuru ho gaya (Kaggle). Poora hone par Free studio ki 'Aapki videos' mein dikhega.", "ok");
-}
-
-/* ---------- library view ---------- */
-let urls = [];
-function action(text, fn) {
-  const b = document.createElement("button"); b.textContent = text; b.onclick = fn; return b;
-}
-async function render() {
-  const box = $("library"), items = await allItems();
-  urls.forEach(URL.revokeObjectURL); urls = [];
-  box.textContent = items.length ? "" : "Abhi kuch nahi bana.";
-  for (const item of items) {
-    const card = document.createElement("div"); card.className = "card";
-    const url = URL.createObjectURL(item.blob); urls.push(url);
-    const media = document.createElement(item.kind === "video" ? "video" : "img");
-    media.src = url;
-    if (item.kind === "video") { media.controls = true; media.playsInline = true; } else media.alt = item.prompt;
-    const caption = document.createElement("div"); caption.className = "note"; caption.textContent = item.prompt.slice(0, 120);
-    const acts = document.createElement("div"); acts.className = "acts";
-    const down = document.createElement("a"); down.className = "btn"; down.href = url; down.textContent = "⬇ Download";
-    down.download = `ad-${item.id}.${item.kind === "video" ? "mp4" : item.blob.type.includes("jpeg") ? "jpg" : "png"}`;
-    acts.append(down);
-    if (item.kind === "image") acts.append(action("🎬 Video banayein", () => {
-      setFrame(item.blob); $("frame").value = ""; $("framePreview").scrollIntoView({ behavior: "smooth", block: "center" });
-    }));
-    else acts.append(action("✨ 4K Upscale", () => run(() => upscale(item))));
-    acts.append(action("🗑", async () => { if (confirm("Delete karein?")) { await removeItem(item.id); render(); } }));
-    card.append(media, caption, acts);
-    box.append(card);
+  const headers = { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const res = await fetch(`${API}${path}`, { ...options, headers, cache: "no-store" });
+  if (!res.ok) {
+    const hint = res.status === 401 ? "Token galat ya expire ho gaya hai."
+      : res.status === 403 ? "Token mein Contents aur Actions ki write permission chahiye." : "";
+    const err = new Error(`GitHub error ${res.status}. ${hint}`); err.status = res.status; throw err;
   }
+  return res.status === 204 ? null : res.json();
 }
 
-/* ---------- setup ---------- */
-async function loadModels() {
-  if (!store.get("ad_gemini_key")) return;
+const toBase64 = (file) => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => fail(new Error("Photo padh nahi paye."));
+  r.readAsDataURL(file);
+});
+
+async function uploadPhoto(file) {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (!["jpg", "jpeg", "png", "webp"].includes(ext)) throw new Error("JPG, PNG ya WEBP photo chunein.");
+  if (file.size > 20 * 1024 * 1024) throw new Error("Photo 20 MB se chhoti honi chahiye.");
+  const name = `photo-${Date.now()}.${ext}`;
+  status("Photo upload ho rahi hai...");
+  await gh(`/contents/assets/ugc/${name}`, { method: "PUT",
+    body: JSON.stringify({ message: `Upload ${name}`, branch: "main", content: await toBase64(file) }) });
+  return name;
+}
+
+async function dispatch(inputs, label) {
+  inputs.request_id = `r${Date.now()}`;
+  await gh("/actions/workflows/studio.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
+  job = { id: inputs.request_id, label, since: Date.now() };
+  store.set("studio_job", JSON.stringify(job));
+  status(`${label} shuru ho gaya. Page band kar sakte hain, kaam chalta rahega.`);
+}
+
+async function start(makeInputs, label) {
+  if (busy || job) return status("Ek kaam pehle se chal raha hai. Uske khatam hone ka wait karein.", "err");
+  if (!store.get("crs_gh_token")) { $("setup").open = true; return status("Pehle GitHub token Save karein.", "err"); }
+  busy = true; $("go").disabled = true;
+  try { await dispatch(await makeInputs(), label); }
+  catch (e) { status(e.message, "err"); }
+  finally { busy = false; $("go").disabled = Boolean(job); }
+}
+
+$("go").onclick = () => {
+  const prompt = $("prompt").value.trim(), file = $("photo").files[0];
+  if (!photoMode && !prompt) return status("Pehle likhiye ki video mein kya dikhna chahiye.", "err");
+  if (photoMode && !file) return status("Pehle photo chunein.", "err");
+  const aspect = $("aspect").value, quality = $("quality").value;
+  start(async () => photoMode
+    ? { mode: "generate", aspect, quality, photo: await uploadPhoto(file), motion: $("motion").value, motion2: $("motion2").value }
+    : { mode: "generate", aspect, quality, prompt, prompt2: $("prompt2").value.trim() }, "Video banana");
+};
+
+async function poll() {
+  $("go").disabled = busy || Boolean(job);
+  if (!job) return;
+  const mins = Math.floor((Date.now() - job.since) / 60000);
   try {
-    const { models = [] } = await google("/models?pageSize=1000");
-    const names = models.map((m) => m.name.replace("models/", "")).filter((n) => /image|banana/i.test(n) && !/imagen|embed/i.test(n));
-    if (!names.length) return;
-    const select = $("imageModel"), wanted = store.get("ad_image_model") || "gemini-3.1-flash-image";
-    select.textContent = "";
-    for (const n of names) select.add(new Option(n, n));
-    if (names.includes(wanted)) select.value = wanted;
+    const { workflow_runs: runs } = await gh("/actions/workflows/studio.yml/runs?per_page=15");
+    const run = runs.find((r) => r.display_title.includes(`[${job.id}]`));
+    if (run && run.status === "completed") {
+      const done = run.conclusion === "success";
+      status(done ? `${job.label} poora ho gaya (${mins} min). Neeche dekhein.` : `${job.label} fail hua.`,
+        done ? "ok" : "err", run.html_url);
+      job = null; store.set("studio_job", ""); $("go").disabled = false;
+      loadGallery();
+    } else if (!run && mins > 5) {
+      job = null; store.set("studio_job", ""); status("Run nahi mila. Dobara try karein.", "err");
+    } else {
+      status(`${job.label} chal raha hai... ${mins} min ho gaye.`, "", run ? run.html_url : "");
+    }
   } catch (e) { status(e.message, "err"); }
 }
-$("save").onclick = () => {
-  store.set("ad_gemini_key", $("key").value.trim()); store.set("crs_gh_token", $("token").value.trim());
-  store.set("ad_video_model", $("videoModel").value.trim()); store.set("ad_image_model", $("imageModel").value);
-  $("setup").open = false; status("Save ho gaya.", "ok"); loadModels();
-};
-$("forget").onclick = () => { store.set("ad_gemini_key", ""); store.set("crs_gh_token", ""); $("key").value = $("token").value = ""; };
 
-for (let s = 3; s <= 15; s++) $("duration").add(new Option(`${s} second`, s));
-$("duration").value = "8";
-function showCost() {
-  $("cost").textContent = `Andaazan video kharcha: $${(PRICE[$("resolution").value] * $("duration").value).toFixed(2)} (image ka alag). Asli rate Google ke pricing page par dekhein.`;
+function link(text, href, cls = "btn alt") {
+  const a = document.createElement("a");
+  a.className = cls; a.textContent = text; a.href = href;
+  return a;
 }
-$("duration").onchange = $("resolution").onchange = showCost;
-for (const [label, text] of [
-  ["Product dikhaye", "She holds the product up to the camera with a warm smile, slow push-in. Soft upbeat music."],
-  ["Bolkar bataye", "He looks at the camera and says \"Maine ise try kiya, aap bhi karein!\" Natural handheld UGC style, room sound."],
-  ["Fashion reel", "Slow motion fashion reel: a graceful turn toward the camera, fabric and hair move naturally. Stylish instrumental music."],
-]) $("chips").append(action(label, () => { $("videoPrompt").value = text; }));
 
-$("key").value = store.get("ad_gemini_key"); $("token").value = store.get("crs_gh_token");
-if (store.get("ad_video_model")) $("videoModel").value = store.get("ad_video_model");
-$("setup").open = !$("key").value;
-showCost(); render(); loadModels();
-try { const job = JSON.parse(store.get("ad_job") || "null"); if (job) run(() => finishVideo(job)); } catch {}
+async function loadGallery() {
+  const box = $("gallery");
+  try {
+    const releases = (await gh("/releases?per_page=100")).filter((r) => r.tag_name.startsWith("studio-"));
+    box.textContent = releases.length ? "" : "Abhi koi video nahi hai.";
+    for (const rel of releases) {
+      const asset = (n) => rel.assets.find((a) => a.name === n)?.browser_download_url;
+      if (!asset("video.mp4")) continue;
+      const card = document.createElement("div"); card.className = "card";
+      const video = document.createElement("video");
+      video.controls = true; video.preload = "none"; video.playsInline = true;
+      video.poster = asset("poster.jpg") || ""; video.src = asset("video.mp4");
+      const title = document.createElement("div"); title.textContent = rel.name || "Photo video";
+      const acts = document.createElement("div"); acts.className = "acts";
+      acts.append(link("⬇ 1080p", asset("video.mp4")));
+      if (asset("video_4k.mp4")) acts.append(link("⬇ 4K", asset("video_4k.mp4"), "btn"));
+      else {
+        const b = document.createElement("button");
+        b.textContent = "✨ 4K Upscale";
+        b.onclick = () => start(async () => ({ mode: "upscale", tag: rel.tag_name }), "4K upscale");
+        acts.append(b);
+      }
+      card.append(video, title, acts);
+      box.append(card);
+    }
+  } catch (e) { box.textContent = e.message; }
+}
+
+loadGallery();
+poll();
+setInterval(poll, 20000);
 </script>
 </body>
 </html>
