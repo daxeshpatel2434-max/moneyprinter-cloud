@@ -1,0 +1,65 @@
+name: AI Studio
+run-name: "AI Studio ${{ inputs.mode }} ${{ inputs.tag }} [${{ inputs.request_id }}]"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {type: choice, default: generate, options: [generate, upscale]}
+      prompt: {type: string, required: false, description: "Video idea (text mode)"}
+      prompt2: {type: string, required: false, description: "Second 5 seconds (optional)"}
+      photo: {type: string, required: false, description: "Photo file name in assets/ugc/"}
+      motion: {type: string, required: false, description: "Photo motion 1"}
+      motion2: {type: string, required: false, description: "Photo motion 2"}
+      aspect: {type: choice, default: "9:16", options: ["9:16", "16:9", "1:1"]}
+      tag: {type: string, required: false, description: "Release to upscale, e.g. studio-3"}
+      request_id: {type: string, required: false}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-studio
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --quiet kaggle
+      - name: Run on Kaggle GPU
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          STUDIO_MODE: ${{ inputs.mode }}
+          STUDIO_PROMPT: ${{ inputs.prompt }}
+          STUDIO_PROMPT2: ${{ inputs.prompt2 }}
+          STUDIO_PHOTO: ${{ inputs.photo }}
+          STUDIO_MOTION: ${{ inputs.motion }}
+          STUDIO_MOTION2: ${{ inputs.motion2 }}
+          STUDIO_ASPECT: ${{ inputs.aspect }}
+          STUDIO_TAG: ${{ inputs.tag }}
+          STUDIO_SEED: ${{ github.run_number }}
+        run: python3 scripts/run_studio.py
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
+          PROMPT: ${{ inputs.prompt }}
+        run: |
+          if [ "$MODE" = upscale ]; then
+            gh release upload "$TAG" output/video_4k.mp4 --clobber
+          else
+            gh release create "studio-${{ github.run_number }}" output/video.mp4 output/poster.jpg \
+              --title "${PROMPT:0:80}" --notes "AI Studio: 10 s, 1080p" --target "${{ github.sha }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: studio-log-${{ github.run_number }}
+          path: output/*.log
