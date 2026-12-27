@@ -1,0 +1,46 @@
+name: Publish Bold 10s 1080p Poolside Release
+
+on:
+  push:
+    branches:
+      - run/publish-bold-10s
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Download reel-94
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/bold
+          gh release download reel-94 -R "${{ github.repository }}" --pattern 'final-1.mp4' --output /tmp/bold/reel94.mp4 --clobber
+          ls -lh /tmp/bold/reel94.mp4
+
+      - name: Optical-flow slow-mo (10.0s) and 1080x1920 Full HD upscale
+        run: |
+          ffmpeg -y -i /tmp/bold/reel94.mp4 \
+            -vf "setpts=(10.25/5.0625)*PTS,minterpolate=fps=30:mi_mode=mci:mc_mode=obmc:me_mode=bidir:vsbmc=1,scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=1080:1920,unsharp=5:5:0.45:3:3:0.0,eq=contrast=1.04:saturation=1.06:brightness=0.01,trim=duration=10.0,setpts=PTS-STARTPTS,format=yuv420p" \
+            -c:v libx264 -preset medium -crf 16 -profile:v high -level 4.2 -movflags +faststart \
+            /tmp/bold/poolside_bold_10s_1080p.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,duration,nb_frames,bit_rate -of default=noprint_wrappers=1 /tmp/bold/poolside_bold_10s_1080p.mp4
+          ls -lh /tmp/bold/poolside_bold_10s_1080p.mp4
+
+      - name: Publish poolside-bold-10s-1080p release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete poolside-bold-10s-1080p -R "${{ github.repository }}" -y 2>/dev/null || true
+          gh release create poolside-bold-10s-1080p /tmp/bold/poolside_bold_10s_1080p.mp4#poolside_bold_10s_1080p.mp4 \
+            -R "${{ github.repository }}" \
+            --title "Poolside Bold 10s Full HD (1080x1920, 30fps, Single Shot)" \
+            --notes "Single continuous high-motion Wan 2.2 I2V shot (reel-94) from 1000493409.jpg — zero seam, optical-flow slow-motion to exact 10.0s @ 30fps, upscaled to 1080x1920 Full HD (CRF 16)." \
+            --target main
