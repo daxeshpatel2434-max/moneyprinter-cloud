@@ -1,0 +1,50 @@
+name: Publish 10s 1080p Poolside Release
+
+on:
+  push:
+    branches:
+      - run/stitch-1080p
+
+permissions:
+  contents: write
+
+jobs:
+  stitch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Download reel-92 and reel-93 clips
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/stitch
+          gh release download reel-92 -R "${{ github.repository }}" --pattern 'final-1.mp4' --output /tmp/stitch/part1.mp4 --clobber
+          gh release download reel-93 -R "${{ github.repository }}" --pattern 'final-1.mp4' --output /tmp/stitch/part2.mp4 --clobber
+          ls -lh /tmp/stitch/
+
+      - name: Merge and upscale to 1080x1920 30fps (10.0s)
+        run: |
+          ffmpeg -y \
+            -i /tmp/stitch/part1.mp4 \
+            -i /tmp/stitch/part2.mp4 \
+            -filter_complex "[0:v]setpts=PTS-STARTPTS[v0];[1:v]trim=start_frame=1,setpts=PTS-STARTPTS[v1];[v0][v1]concat=n=2:v=1:a=0,trim=duration=10.0,setpts=PTS-STARTPTS,framerate=fps=30:interp_start=64:interp_end=192:scene=100,scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=1080:1920,unsharp=5:5:0.45:3:3:0.0,eq=contrast=1.02:saturation=1.03,format=yuv420p[out]" \
+            -map "[out]" \
+            -c:v libx264 -preset medium -crf 17 -profile:v high -level 4.2 -movflags +faststart \
+            /tmp/stitch/poolside_10s_1080p.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,duration,nb_frames,bit_rate -of default=noprint_wrappers=1 /tmp/stitch/poolside_10s_1080p.mp4
+          ls -lh /tmp/stitch/poolside_10s_1080p.mp4
+
+      - name: Publish poolside-10s-1080p release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete poolside-10s-1080p -R "${{ github.repository }}" -y 2>/dev/null || true
+          gh release create poolside-10s-1080p /tmp/stitch/poolside_10s_1080p.mp4#poolside_10s_1080p.mp4 \
+            -R "${{ github.repository }}" \
+            --title "Poolside 10s Full HD (1080x1920, 30fps)" \
+            --notes "Seamless 10-second vertical 9:16 video stitched from two Wan 2.2 I2V clips (reel-92 + reel-93) starting from 1000493409.jpg, upscaled to 1080x1920 @ 30fps (CRF 17, ~12 Mbps)." \
+            --target main
