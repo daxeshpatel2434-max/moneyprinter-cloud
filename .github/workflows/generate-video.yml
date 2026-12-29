@@ -123,6 +123,8 @@ jobs:
           hf_num_clips = str(opts.get("hf_num_clips", "1"))
           hf_input_image = str(opts.get("hf_input_image", "") or "").strip()
           hf_ai_mode = str(opts.get("hf_ai_mode", "keyframe_i2v") or "keyframe_i2v").strip()
+          hf_negative_prompt = str(opts.get("hf_negative_prompt", "") or "").strip()
+          hf_sharpen_1080p = "true" if opts.get("hf_sharpen_1080p", True) else "false"
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"generation_mode={gen_mode}\n")
               fh.write(f"hf_add_voiceover={hf_add_voiceover}\n")
@@ -130,7 +132,9 @@ jobs:
               fh.write(f"hf_num_clips={hf_num_clips}\n")
               fh.write(f"hf_input_image={hf_input_image}\n")
               fh.write(f"hf_ai_mode={hf_ai_mode}\n")
-          print(f"Mode: {gen_mode}, hf_add_voiceover={hf_add_voiceover}, hf_ai_mode={hf_ai_mode}")
+              fh.write(f"hf_negative_prompt={hf_negative_prompt}\n")
+              fh.write(f"hf_sharpen_1080p={hf_sharpen_1080p}\n")
+          print(f"Mode: {gen_mode}, hf_add_voiceover={hf_add_voiceover}, hf_ai_mode={hf_ai_mode}, sharpen_1080p={hf_sharpen_1080p}")
           PY
 
       - name: Verify required GitHub Secrets
@@ -219,8 +223,8 @@ jobs:
             --extra-options "$EXTRA_OPTIONS" \
             --output-file "$GITHUB_WORKSPACE/output/final-1.mp4"
 
-      - name: Install FFmpeg for multi-clip merge
-        if: steps.mode.outputs.generation_mode == 'hf_ai_video' && steps.mode.outputs.hf_num_clips != '1' && steps.mode.outputs.hf_add_voiceover != 'true'
+      - name: Install FFmpeg for multi-clip merge or 1080p sharpen
+        if: steps.mode.outputs.generation_mode == 'hf_ai_video' && (steps.mode.outputs.hf_num_clips != '1' || steps.mode.outputs.hf_sharpen_1080p == 'true') && steps.mode.outputs.hf_add_voiceover != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
@@ -236,8 +240,17 @@ jobs:
           HF_NUM_CLIPS: ${{ steps.mode.outputs.hf_num_clips }}
           HF_INPUT_IMAGE: ${{ steps.mode.outputs.hf_input_image }}
           HF_AI_MODE: ${{ steps.mode.outputs.hf_ai_mode }}
+          HF_NEGATIVE_PROMPT: ${{ steps.mode.outputs.hf_negative_prompt }}
+          HF_SHARPEN_1080P: ${{ steps.mode.outputs.hf_sharpen_1080p }}
         run: |
           pip install --quiet gradio_client
+          EXTRA_ARGS=()
+          if [ -n "$HF_NEGATIVE_PROMPT" ]; then
+            EXTRA_ARGS+=(--negative-prompt "$HF_NEGATIVE_PROMPT")
+          fi
+          if [ "$HF_SHARPEN_1080P" = "true" ]; then
+            EXTRA_ARGS+=(--sharpen-1080p)
+          fi
           python3 scripts/hf_ai_video.py \
             --prompt "$VIDEO_PROMPT" \
             --aspect "$VIDEO_ASPECT" \
@@ -245,6 +258,7 @@ jobs:
             --num-clips "$HF_NUM_CLIPS" \
             --ai-mode "$HF_AI_MODE" \
             --input-image "$HF_INPUT_IMAGE" \
+            "${EXTRA_ARGS[@]}" \
             --repo-root "$GITHUB_WORKSPACE" \
             --output-file "$GITHUB_WORKSPACE/output/final-1.mp4"
           if [ "${{ steps.mode.outputs.hf_add_voiceover }}" = "true" ]; then

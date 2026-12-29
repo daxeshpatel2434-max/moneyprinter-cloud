@@ -188,6 +188,14 @@ class TestHfAiVideo(unittest.TestCase):
             hf_ai_video._make_client("org/space", "hf_xyz")
         self.assertEqual(calls[-1], ("org/space", {"hf_token": "hf_xyz"}))
 
+    def test_anti_blur_negative_prompt_and_full_hd(self) -> None:
+        neg = hf_ai_video.DEFAULT_NEGATIVE_PROMPT.lower()
+        for term in ("motion blur", "ghosting", "smeared motion", "frame blending", "face drift"):
+            self.assertIn(term, neg)
+        self.assertEqual(hf_ai_video.resolve_full_hd_dimensions("9:16"), (1080, 1920))
+        self.assertEqual(hf_ai_video.resolve_full_hd_dimensions("16:9"), (1920, 1080))
+        self.assertEqual(hf_ai_video.resolve_full_hd_dimensions("1:1"), (1080, 1080))
+
 
 if __name__ == "__main__":
     unittest.main()

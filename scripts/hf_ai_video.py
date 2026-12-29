@@ -33,14 +33,23 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_NEGATIVE_PROMPT = (
-    "worst quality, low quality, blurry, jittery, distorted face, deformed hands, "
-    "inconsistent motion, static picture, watermark, text, logo, subtitles, signature"
+    "worst quality, low quality, blurry, motion blur, smeared motion, ghosting, "
+    "trailing blur, soft focus, out of focus, double vision, frame blending, "
+    "jittery, distorted face, face drift, deformed hands, extra fingers, "
+    "disappearing jewelry, morphing, warping, inconsistent motion, static picture, "
+    "watermark, text, logo, subtitles, signature"
 )
 
 ASPECT_DIMENSIONS = {
     "9:16": (576, 1024),
     "16:9": (1024, 576),
     "1:1": (768, 768),
+}
+
+FULL_HD_DIMENSIONS = {
+    "9:16": (1080, 1920),
+    "16:9": (1920, 1080),
+    "1:1": (1080, 1080),
 }
 
 LTX_DIMENSIONS = {
@@ -683,6 +692,58 @@ def merge_clips_ffmpeg(clip_paths: list[Path], output_file: Path, width: int, he
         subprocess.run(cmd, check=True)
 
 
+def resolve_full_hd_dimensions(aspect: str) -> tuple[int, int]:
+    """Return crisp Full HD (width, height) dimensions without frame-blending."""
+    return FULL_HD_DIMENSIONS.get(aspect, FULL_HD_DIMENSIONS["9:16"])
+
+
+def upscale_sharpen_1080p(input_file: Path, output_file: Path, aspect: str) -> bool:
+    """Upscale video to crisp Full HD using Lanczos + subtle unsharp (zero optical-flow blur)."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        print("::warning::ffmpeg not found; skipping 1080p sharpen step.", file=sys.stderr)
+        return False
+
+    target_w, target_h = resolve_full_hd_dimensions(aspect)
+    vf = (
+        f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={target_w}:{target_h},"
+        f"unsharp=3:3:0.5:3:3:0.0,"
+        f"format=yuv420p"
+    )
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=str(output_file.parent), suffix=".mp4", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(input_file),
+            "-vf",
+            vf,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "slow",
+            "-crf",
+            "17",
+            "-c:a",
+            "copy",
+            "-movflags",
+            "+faststart",
+            str(tmp_path),
+        ]
+        subprocess.run(cmd, check=True)
+        shutil.move(str(tmp_path), str(output_file))
+        print(f"Sharpened and upscaled cleanly to {target_w}x{target_h} (zero frame-blending).")
+        return True
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def generate_single_clip(
     *,
     prompt: str,
@@ -885,6 +946,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--ai-mode", choices=["keyframe_i2v", "direct_t2v", "keyframe_motion"], default="keyframe_i2v")
     parser.add_argument("--negative-prompt", default=DEFAULT_NEGATIVE_PROMPT)
     parser.add_argument("--input-image", default="", help="Optional filename inside assets/ugc/")
+    parser.add_argument("--sharpen-1080p", action="store_true", help="Upscale output to crisp 1080p with Lanczos + unsharp (no frame-blending)")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     parser.add_argument("--output-file", type=Path, required=True)
     return parser.parse_args(argv)
@@ -943,6 +1005,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Saved clip {idx}: {local_clip.stat().st_size / (1024 * 1024):.2f} MB")
 
         merge_clips_ffmpeg(saved_clips, args.output_file, width, height)
+        if args.sharpen_1080p:
+            upscale_sharpen_1080p(args.output_file, args.output_file, args.aspect)
 
     size_mb = args.output_file.stat().st_size / (1024 * 1024)
     print(f"\nMerged final AI video: {args.output_file} ({len(saved_clips)} clip(s), {size_mb:.2f} MB)")
