@@ -1,0 +1,46 @@
+name: Publish Villa White 8s 1080p Release
+
+on:
+  push:
+    branches:
+      - run/stitch-villa-white-8s
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  stitch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Download Part 1 (reel-98) and Part 2 (reel-99)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work
+          gh release download reel-98 -R "${{ github.repository }}" -D work/p1 --clobber
+          gh release download reel-99 -R "${{ github.repository }}" -D work/p2 --clobber
+
+      - name: Stitch exact 8.0s 1080x1920 MP4 (zero frame-blending)
+        run: |
+          ffmpeg -y -i work/p1/final-1.mp4 -i work/p2/final-1.mp4 \
+            -filter_complex "[0:v]setsar=1,setpts=PTS-STARTPTS[v0];[1:v]trim=start=0.0625,setsar=1,setpts=PTS-STARTPTS[v1];[v0][v1]concat=n=2:v=1:a=0,trim=duration=8.0,setpts=PTS-STARTPTS,format=yuv420p[outv]" \
+            -map "[outv]" -c:v libx264 -preset slow -crf 17 -r 16 -movflags +faststart work/villa_white_8s_1080p.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,duration,nb_frames -of default=noprint_wrappers=1 work/villa_white_8s_1080p.mp4
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="villa-white-8s-1080p"
+          gh release delete "$TAG" -R "${{ github.repository }}" --yes 2>/dev/null || true
+          gh release create "$TAG" work/villa_white_8s_1080p.mp4 \
+            -R "${{ github.repository }}" \
+            --title "Villa White Sarong 8s Full HD (1080x1920, Zero Blur)" \
+            --notes "Seamless 8.0s (128 frames, 1080x1920, CRF 17) stitched from reel-98 (5s) + reel-99 (3s continuation), zero frame-blending / zero motion blur." \
+            --target "${{ github.sha }}"
