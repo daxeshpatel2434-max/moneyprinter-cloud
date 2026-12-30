@@ -4,21 +4,24 @@ import base64
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
-from kaggle_video import _kaggle, parse_status, push_kernel
+from kaggle_video import _kaggle, push_kernel, wait_for_kernel
 
 ROOT = Path(__file__).resolve().parent.parent
 SLUG = "ai-studio"
 FIELDS = ("mode", "prompt", "prompt2", "motion", "motion2", "aspect", "seed", "quality")
+MAX_WAIT_MIN = int(os.environ.get("KAGGLE_MAX_WAIT_MIN", "35"))
+QUEUE_TIMEOUT_MIN = int(os.environ.get("KAGGLE_QUEUE_TIMEOUT_MIN", "15"))
 
 
 def build_config(env) -> dict:
     cfg = {k: env.get(f"STUDIO_{k.upper()}", "").strip() for k in FIELDS}
     cfg["mode"] = cfg["mode"] or "generate"
+    cfg["quality"] = cfg["quality"] or "fast"
     repo = env.get("GITHUB_REPOSITORY", "")
     photo = env.get("STUDIO_PHOTO", "").strip()
     if photo:
@@ -53,21 +56,20 @@ def main() -> int:
     }))
     push_kernel(kdir)
 
-    ref, last, deadline = f"{user}/{SLUG}", "", time.time() + 320 * 60
-    time.sleep(30)
-    while time.time() < deadline:
-        st = _kaggle("kernels", "status", ref, timeout=60)
-        status = parse_status(st.stdout + st.stderr)
-        if status != last:
-            print(f"Kaggle: {status}", flush=True)
-            last = status
-        if status in {"complete", "error", "cancelled"}:
-            break
-        time.sleep(30)
+    ref = f"{user}/{SLUG}"
+    last, saw_running, timed_out_reason = wait_for_kernel(
+        ref, max_wait_min=MAX_WAIT_MIN, queue_timeout_min=QUEUE_TIMEOUT_MIN
+    )
+    if timed_out_reason:
+        print(f"::error::{timed_out_reason}", flush=True)
 
     out = ROOT / "output"
     out.mkdir(exist_ok=True)
-    _kaggle("kernels", "output", ref, "-p", str(out), timeout=1800)
+    if last in {"complete", "error", "cancelled"} or saw_running:
+        try:
+            _kaggle("kernels", "output", ref, "-p", str(out), timeout=600)
+        except subprocess.TimeoutExpired:
+            print("::warning::Downloading Kaggle output timed out after 10 minutes.", flush=True)
     for log in out.glob("*.log"):
         print(log.read_text(errors="ignore")[-8000:])
     wanted = "video_4k.mp4" if cfg["mode"] == "upscale" else "video.mp4"
