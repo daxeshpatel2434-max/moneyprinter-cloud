@@ -12,7 +12,7 @@ on:
       motion2: {type: string, required: false, description: "Photo motion 2"}
       aspect: {type: choice, default: "9:16", options: ["9:16", "16:9", "1:1"]}
       tag: {type: string, required: false, description: "Release to upscale, e.g. studio-3"}
-      quality: {type: choice, default: best, options: [best, fast]}
+      quality: {type: choice, default: fast, options: [fast, best]}
       file: {type: string, required: false, description: "Uploaded video in assets/ugc/ to upscale"}
       request_id: {type: string, required: false}
 
@@ -26,7 +26,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
