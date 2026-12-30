@@ -50,7 +50,7 @@ def kernel_metadata(username: str) -> dict[str, Any]:
 
 
 def parse_status(text: str) -> str:
-    """Return 'running' | 'complete' | 'error' | 'cancelled' | 'queued' from `kaggle kernels status` output."""
+    """Return 'running' | 'complete' | 'error' | 'cancelled' | 'queued' | 'unknown' from `kaggle kernels status` output."""
     low = (text or "").lower()
     if "complete" in low:
         return "complete"
@@ -60,7 +60,9 @@ def parse_status(text: str) -> str:
         return "cancelled"
     if "running" in low:
         return "running"
-    return "queued"
+    if "queued" in low:
+        return "queued"
+    return "unknown"
 
 
 def _kaggle(*args: str, timeout: int = 300) -> subprocess.CompletedProcess:
@@ -116,13 +118,89 @@ def push_kernel(kdir: Path) -> subprocess.CompletedProcess:
     raise RuntimeError("kaggle kernels push failed. " + PHONE_HINT + " Details: " + " | ".join(errors))
 
 
+def wait_for_kernel(
+    ref: str,
+    *,
+    max_wait_min: int = 35,
+    queue_timeout_min: int = 15,
+    poll_sec: int = 30,
+    max_status_errors: int = 5,
+    initial_sleep: int = 20,
+) -> tuple[str, bool, str]:
+    """Poll `kaggle kernels status` with fail-fast queue, error, and total timeouts.
+
+    Returns (last_status, saw_running, timed_out_reason).
+    """
+    start = time.time()
+    deadline = start + max_wait_min * 60
+    queue_deadline = start + queue_timeout_min * 60
+    last = ""
+    last_log = 0.0
+    status_errors = 0
+    saw_running = False
+    timed_out_reason = ""
+
+    if initial_sleep > 0:
+        time.sleep(initial_sleep)
+
+    while time.time() < deadline:
+        now = time.time()
+        elapsed_min = (now - start) / 60
+        try:
+            st = _kaggle("kernels", "status", ref, timeout=60)
+            raw = (st.stdout + "\n" + st.stderr).strip()
+        except subprocess.TimeoutExpired:
+            status_errors += 1
+            print(f"[{elapsed_min:.1f}m] Kaggle status check timed out ({status_errors}/{max_status_errors})", flush=True)
+            if status_errors >= max_status_errors:
+                timed_out_reason = "Repeated timeouts calling `kaggle kernels status`."
+                break
+            time.sleep(poll_sec)
+            continue
+
+        status = parse_status(raw)
+        if st.returncode != 0 or status == "unknown":
+            status_errors += 1
+            print(
+                f"[{elapsed_min:.1f}m] Kaggle status unexpected "
+                f"(rc={st.returncode}, {status_errors}/{max_status_errors}): {raw[:300]}",
+                flush=True,
+            )
+            if status_errors >= max_status_errors:
+                timed_out_reason = f"Repeated invalid Kaggle status responses: {raw[:300]}"
+                break
+        else:
+            status_errors = 0
+
+        if status == "running":
+            saw_running = True
+        if status != last or now - last_log >= 300:
+            print(f"[{elapsed_min:.1f}m] Kaggle: {status} | {raw[:200]}", flush=True)
+            last = status
+            last_log = now
+        if status in {"complete", "error", "cancelled"}:
+            break
+        if not saw_running and status == "queued" and now >= queue_deadline:
+            timed_out_reason = (
+                f"Kaggle kernel stayed queued for {queue_timeout_min} minutes without starting. "
+                "Fail-fast aborting instead of waiting hours."
+            )
+            break
+        time.sleep(poll_sec)
+    else:
+        timed_out_reason = f"Kaggle kernel did not finish within {max_wait_min} minutes (last status: {last or 'none'})."
+
+    return last, saw_running, timed_out_reason
+
+
 def run_kaggle_jobs(
     jobs: list[dict[str, Any]],
     work_dir: Path,
     *,
     model: str = "ltx",
     aspect: str = "9:16",
-    timeout_min: int = 75,
+    timeout_min: int = 35,
+    queue_timeout_min: int = 15,
 ) -> dict[int, Path]:
     """Returns {scene_index: clip_path} for every job the kernel finished."""
     username = os.environ.get("KAGGLE_USERNAME", "").strip()
@@ -140,28 +218,20 @@ def run_kaggle_jobs(
     (kdir / "kernel.py").write_text(render_kernel_source(build_job_payload(jobs, model=model, aspect=aspect)), encoding="utf-8")
     (kdir / "kernel-metadata.json").write_text(json.dumps(kernel_metadata(username)), encoding="utf-8")
 
-    push = push_kernel(kdir)
+    push_kernel(kdir)
 
     ref = f"{username}/{SLUG}"
-    deadline = time.time() + timeout_min * 60
-    last = ""
-    time.sleep(20)
-    while time.time() < deadline:
-        st = _kaggle("kernels", "status", ref, timeout=60)
-        status = parse_status(st.stdout + st.stderr)
-        if status != last:
-            print(f"Kaggle kernel status: {status} ({(st.stdout or st.stderr).strip()[:120]})")
-            last = status
-        if status in {"complete", "error", "cancelled"}:
-            break
-        time.sleep(30)
-    else:
-        raise RuntimeError(f"Kaggle kernel did not finish within {timeout_min} minutes.")
+    last, saw_running, timed_out_reason = wait_for_kernel(
+        ref, max_wait_min=timeout_min, queue_timeout_min=queue_timeout_min
+    )
+    if timed_out_reason:
+        raise RuntimeError(timed_out_reason)
 
     out_dir = work_dir / "kaggle_out"
     out_dir.mkdir(exist_ok=True)
-    out = _kaggle("kernels", "output", ref, "-p", str(out_dir), timeout=900)
-    print((out.stdout or out.stderr).strip()[:300])
+    if last in {"complete", "error", "cancelled"} or saw_running:
+        out = _kaggle("kernels", "output", ref, "-p", str(out_dir), timeout=600)
+        print((out.stdout or out.stderr).strip()[:300])
     for log in out_dir.glob("*.log"):
         tail = log.read_text(encoding="utf-8", errors="ignore")[-1500:]
         print(f"--- Kaggle log tail ({log.name}) ---\n{tail}")
