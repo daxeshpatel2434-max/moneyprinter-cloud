@@ -1182,6 +1182,8 @@
     let aiMode = "create"; // create | edit | animate | extend
     let activeSceneIdx = 0;
     let pendingLocalFile = null; // File object waiting to auto-upload on Generate
+    let pendingLocalBase64 = null;
+    let pendingLocalReadFailed = false;
     let pendingLocalUrl = "";
     let repoAssets = [];
     let pollTimer = null;
@@ -1395,6 +1397,17 @@
       const file = els.sharedPhotoInput.files && els.sharedPhotoInput.files[0];
       if (!file) return;
       pendingLocalFile = file;
+      pendingLocalReadFailed = false;
+      pendingLocalBase64 = file.size <= 24 * 1024 * 1024
+        ? fileToBase64(file).catch(() => {
+            if (pendingLocalFile === file) {
+              pendingLocalReadFailed = true;
+              els.sharedPhotoInput.value = "";
+              setStatus(`Could not read ${escapeHtml(file.name)}. Select the file again and retry.`, "err");
+            }
+            return "";
+          })
+        : null;
       els.sharedPhotoInput.value = "";
       if (pendingLocalUrl) URL.revokeObjectURL(pendingLocalUrl);
       pendingLocalUrl = URL.createObjectURL(file);
@@ -1406,6 +1419,8 @@
     document.getElementById("removeIngBtn").addEventListener("click", (e) => {
       e.stopPropagation();
       pendingLocalFile = null;
+      pendingLocalBase64 = null;
+      pendingLocalReadFailed = false;
       if (pendingLocalUrl) URL.revokeObjectURL(pendingLocalUrl);
       pendingLocalUrl = "";
       scenes[activeSceneIdx].ugc_asset = "";
@@ -1479,6 +1494,8 @@
     document.getElementById("clearSceneBtn").addEventListener("click", () => {
       scenes[activeSceneIdx] = { prompt: "", script: "", duration_sec: Number(els.optDuration.value) || 5, ugc_asset: "", camera_motion: els.optCamera.value };
       pendingLocalFile = null;
+      pendingLocalBase64 = null;
+      pendingLocalReadFailed = false;
       pendingLocalUrl = "";
       lastRenderedVideoUrl = "";
       lastRenderedMeta = null;
@@ -1514,10 +1531,9 @@
       kaggle4k: "Step 1: 10s 1080p video on Kaggle T4 x2 (Flux.1 Dev + Wan 2.2 14B + RIFE, no audio). Step 2: If you like it, click '✨ Upscale to 4K' on Stage or in Gallery.",
       hf: "Needs a valid HF_TOKEN secret. Each 5s clip uses ~105s of the free daily GPU quota.",
       kaggle: "Needs KAGGLE_USERNAME and KAGGLE_KEY secrets (phone-verified Kaggle account). 480-720p, a few minutes per clip.",
-      flux4k: "Legacy fixed 3.4s silent 4K clip, uses your Kaggle weekly GPU quota. Without a photo: video from your prompt. With a photo: your photo moves using Photo Motion.",
-      premium: "Needs the FAL_KEY secret. Billed per second by fal.ai. Native 10s clips, realistic motion.",
+      flux4k: "Fast silent clip on Kaggle T4 (10-15 min target, max 35 min). Without a photo: video from your prompt. With a photo: your photo moves using Photo Motion.",
     };
-    const maxClipSec = () => (els.optProvider.value === "premium" ? 10 : 5);
+    const maxClipSec = () => 5;
 
     function syncInputsToUI() {
       const prov = els.optProvider.value;
@@ -1694,6 +1710,8 @@
 
     window.pickRepoAsset = (name) => {
       pendingLocalFile = null;
+      pendingLocalBase64 = null;
+      pendingLocalReadFailed = false;
       pendingLocalUrl = "";
       scenes[activeSceneIdx].ugc_asset = scenes[activeSceneIdx].ugc_asset === name ? "" : name;
       lastRenderedVideoUrl = "";
@@ -1779,8 +1797,14 @@
       if (pendingLocalFile.size > 24 * 1024 * 1024) {
         throw new Error(`${pendingLocalFile.name} is over 24 MB.`);
       }
+      if (pendingLocalReadFailed || !pendingLocalBase64) {
+        throw new Error(`Could not read ${pendingLocalFile.name}. Select the file again and retry.`);
+      }
       setStatus(`Uploading ${escapeHtml(safeName)} to repo...`, "warn");
-      const content = await fileToBase64(pendingLocalFile);
+      const content = await pendingLocalBase64;
+      if (!content) {
+        throw new Error(`Could not read ${pendingLocalFile.name}. Select the file again and retry.`);
+      }
       const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/assets/ugc/${encodeURIComponent(safeName)}`;
       let sha;
       const check = await fetch(apiUrl, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
@@ -1803,6 +1827,8 @@
       }
       scenes[activeSceneIdx].ugc_asset = safeName;
       pendingLocalFile = null;
+      pendingLocalBase64 = null;
+      pendingLocalReadFailed = false;
       await loadRepoAssets();
       return safeName;
     }
@@ -1940,7 +1966,7 @@
         let workingScenes = scenes.map((s) => ({ ...s }));
         let dur = Number(els.optDuration.value) || 5;
         if (totalSel > 0) {
-          // Split the requested length into linked clips (max 5s free engines, 10s premium).
+          // Split the requested length into linked clips (max 5s per clip).
           const n = workingScenes.length === 1 ? Math.max(1, Math.ceil(totalSel / maxClipSec())) : workingScenes.length;
           dur = Number((totalSel / n).toFixed(2));
           if (workingScenes.length === 1 && n > 1) {
@@ -2027,9 +2053,8 @@
         }
 
         const targetSec = totalSel > 0 ? totalSel : storyboard.reduce((a, x) => a + (x.duration_sec || 5), 0);
-        const estSec = flux4k ? 2100
+        const estSec = flux4k ? 900
           : provider === "kaggle" ? 420 + Math.ceil(targetSec / 5) * 240
-          : provider === "premium" ? 60 + Math.ceil(targetSec / 5) * 90
           : 75 + Math.ceil(targetSec / 5) * 70;
         genCloudText = flux4k ? "Generating 4K video on Kaggle..." : `Generating ${targetSec}s video in cloud...`;
         genKind = "ok";
