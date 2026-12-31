@@ -26,6 +26,7 @@ DEFAULTS = {
     "video_url": "",        # upscale mode
     "seed": 42,
     "quality": "best",      # "best" (6 steps) or "fast" (4 steps, about half the render time)
+    "duration": "10",       # "5" (1 part) or "10" (2 chained parts)
 }
 CFG = dict(DEFAULTS)
 if CONFIG:
@@ -310,15 +311,17 @@ def prepare_start(source, width, height, name):
 
 def run_generate():
     (width, height), out_size = SIZES[CFG["aspect"]]
+    parts = 1 if str(CFG.get("duration", "10")) == "5" else 2
     setup()
     upscaler = get_upscaler()
     photo_mode = bool(CFG["photo_url"])
     if photo_mode:
-        prompts = [PHOTO_MOTIONS[CFG["motion"]], PHOTO_MOTIONS[CFG["motion2"]]]
+        prompts = [PHOTO_MOTIONS[CFG["motion"]], PHOTO_MOTIONS[CFG["motion2"]]][:parts]
     else:
         base = CFG["prompt"]
-        prompts = [base + ", clear natural motion, cinematic camera movement",
-                   (CFG["prompt2"] or base) + ", the action continues smoothly, cinematic camera movement"]
+        prompts = [base + ", clear natural motion, cinematic camera movement"]
+        if parts > 1:
+            prompts.append((CFG["prompt2"] or base) + ", the action continues smoothly, cinematic camera movement")
     server = start_server()
     try:
         if photo_mode:
@@ -332,7 +335,7 @@ def run_generate():
         frames, start = [], "start.png"
         for part, prompt in enumerate(prompts):
             got = run_graph(wan_graph(start, prompt, width, height, int(CFG["seed"]) + part, f"part{part}"),
-                            f"video part {part + 1}/2")
+                            f"video part {part + 1}/{parts}")
             if part:
                 got = got[1:]      # first frame repeats the previous part's last frame
             for p in got:
@@ -340,6 +343,9 @@ def run_generate():
                 os.replace(p, target)
                 frames.append(target)
             start = os.path.relpath(frames[-1], f"{COMFY}/input")
+            if part == 0 and parts > 1:
+                encode(f"{COMFY}/input/all", FPS, f"{OUT}/video_part1.mp4")
+                log("saved early 5s backup: video_part1.mp4")
         api("/free", {"unload_models": True, "free_memory": True})
         smooth = interpolate(frames)
     except Exception:

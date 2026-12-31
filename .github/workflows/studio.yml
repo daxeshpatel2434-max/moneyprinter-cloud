@@ -13,6 +13,7 @@ on:
       aspect: {type: choice, default: "9:16", options: ["9:16", "16:9", "1:1"]}
       tag: {type: string, required: false, description: "Release to upscale, e.g. studio-3"}
       quality: {type: choice, default: fast, options: [fast, best]}
+      duration: {type: choice, default: "5", options: ["5", "10"]}
       file: {type: string, required: false, description: "Uploaded video in assets/ugc/ to upscale"}
       request_id: {type: string, required: false}
 
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,9 +35,13 @@ jobs:
           python-version: "3.11"
       - run: pip install --quiet kaggle
       - name: Run on Kaggle GPU
+        id: kaggle
+        continue-on-error: true
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_QUEUE_TIMEOUT_MIN: "30"
+          KAGGLE_MAX_WAIT_MIN: "90"
           STUDIO_MODE: ${{ inputs.mode }}
           STUDIO_PROMPT: ${{ inputs.prompt }}
           STUDIO_PROMPT2: ${{ inputs.prompt2 }}
@@ -45,18 +50,48 @@ jobs:
           STUDIO_MOTION2: ${{ inputs.motion2 }}
           STUDIO_ASPECT: ${{ inputs.aspect }}
           STUDIO_QUALITY: ${{ inputs.quality }}
+          STUDIO_DURATION: ${{ inputs.duration }}
           STUDIO_FILE: ${{ inputs.file }}
           STUDIO_TAG: ${{ inputs.tag }}
           STUDIO_SEED: ${{ github.run_number }}
         run: python3 scripts/run_studio.py
+      - name: Fail upscale if Kaggle failed
+        if: steps.kaggle.outcome == 'failure' && inputs.mode != 'generate'
+        run: |
+          echo "::error::Kaggle upscale failed. Check uploaded logs."
+          exit 1
+      - name: Free fallback (Kaggle Part 1 backup / HF ZeroGPU)
+        id: hf_fallback
+        if: steps.kaggle.outcome == 'failure' && inputs.mode == 'generate'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          STUDIO_PROMPT: ${{ inputs.prompt }}
+          STUDIO_PHOTO: ${{ inputs.photo }}
+          STUDIO_MOTION: ${{ inputs.motion }}
+          STUDIO_ASPECT: ${{ inputs.aspect }}
+          STUDIO_SEED: ${{ github.run_number }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg || true
+          pip install --quiet gradio_client pillow
+          python3 scripts/studio_hf_fallback.py
       - name: Publish
+        if: always() && (steps.kaggle.outcome == 'success' || steps.hf_fallback.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
           TAG: ${{ inputs.tag }}
           PROMPT: ${{ inputs.prompt }}
           FILE: ${{ inputs.file }}
+          DURATION: ${{ inputs.duration }}
         run: |
+          NOTE="AI Studio: ${DURATION:-5}s, 1080p"
+          if [ -f output/engine_note.txt ]; then
+            NOTE="$(cat output/engine_note.txt)"
+          fi
+          TITLE="${PROMPT:0:80}"
+          if [ -z "$TITLE" ]; then
+            TITLE="AI Studio video"
+          fi
           if [ "$MODE" = upscale ] && [ -n "$FILE" ]; then
             cp "assets/ugc/$FILE" output/video.mp4
             gh release create "studio-${{ github.run_number }}" output/video.mp4 output/video_4k.mp4 \
@@ -65,10 +100,10 @@ jobs:
             gh release upload "$TAG" output/video_4k.mp4 --clobber
           else
             gh release create "studio-${{ github.run_number }}" output/video.mp4 output/poster.jpg \
-              --title "${PROMPT:0:80}" --notes "AI Studio: 10 s, 1080p" --target "${{ github.sha }}"
+              --title "$TITLE" --notes "$NOTE" --target "${{ github.sha }}"
           fi
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always() && steps.kaggle.outcome == 'failure'
         with:
           name: studio-log-${{ github.run_number }}
           path: output/*.log
