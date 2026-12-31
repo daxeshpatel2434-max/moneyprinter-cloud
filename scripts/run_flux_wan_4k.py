@@ -4,16 +4,17 @@ import base64
 import json
 import os
 import re
-import shutil
+import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
-from kaggle_video import _kaggle, parse_status, push_kernel
+from kaggle_video import _kaggle, push_kernel, wait_for_kernel
 
 ROOT = Path(__file__).resolve().parent.parent
 SLUG = "flux-wan-4k"
+MAX_WAIT_MIN = int(os.environ.get("KAGGLE_MAX_WAIT_MIN", "90"))
+QUEUE_TIMEOUT_MIN = int(os.environ.get("KAGGLE_QUEUE_TIMEOUT_MIN", "30"))
 
 
 def main() -> int:
@@ -25,6 +26,8 @@ def main() -> int:
     if photo:
         if not re.fullmatch(r"[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)", photo, re.IGNORECASE):
             raise SystemExit(f"Reference photo must be a jpg, png or webp file name from assets/ugc/, got: {photo}")
+        if not (ROOT / "assets" / "ugc" / photo).is_file():
+            raise SystemExit(f"Reference photo not found in assets/ugc/: {photo}")
         given["photo_url"] = (f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/"
                               f"{os.environ['GITHUB_SHA']}/assets/ugc/{photo}")
         given["motion"] = os.environ.get("MOTION", "").strip() or "push_in"
@@ -39,21 +42,20 @@ def main() -> int:
     }))
     push_kernel(kdir)
 
-    ref, last, deadline = f"{user}/{SLUG}", "", time.time() + 300 * 60
-    time.sleep(30)
-    while time.time() < deadline:
-        st = _kaggle("kernels", "status", ref, timeout=60)
-        status = parse_status(st.stdout + st.stderr)
-        if status != last:
-            print(f"Kaggle: {status}", flush=True)
-            last = status
-        if status in {"complete", "error", "cancelled"}:
-            break
-        time.sleep(60)
+    ref = f"{user}/{SLUG}"
+    last, saw_running, timed_out_reason = wait_for_kernel(
+        ref, max_wait_min=MAX_WAIT_MIN, queue_timeout_min=QUEUE_TIMEOUT_MIN
+    )
+    if timed_out_reason:
+        print(f"::error::{timed_out_reason}", flush=True)
 
     out = ROOT / "output"
     out.mkdir(exist_ok=True)
-    _kaggle("kernels", "output", ref, "-p", str(out), timeout=1800)
+    if last in {"complete", "error", "cancelled"} or saw_running:
+        try:
+            _kaggle("kernels", "output", ref, "-p", str(out), timeout=900)
+        except subprocess.TimeoutExpired:
+            print("::warning::Downloading Kaggle output timed out after 15 minutes.", flush=True)
     for log in out.glob("*.log"):
         print(log.read_text(errors="ignore")[-6000:])
     return 0 if last == "complete" and (out / "video_4k.mp4").exists() else 1

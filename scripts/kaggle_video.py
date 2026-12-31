@@ -121,19 +121,22 @@ def push_kernel(kdir: Path) -> subprocess.CompletedProcess:
 def wait_for_kernel(
     ref: str,
     *,
-    max_wait_min: int = 35,
-    queue_timeout_min: int = 15,
+    max_wait_min: int = 90,
+    queue_timeout_min: int = 30,
     poll_sec: int = 30,
     max_status_errors: int = 5,
     initial_sleep: int = 20,
 ) -> tuple[str, bool, str]:
-    """Poll `kaggle kernels status` with fail-fast queue, error, and total timeouts.
+    """Poll `kaggle kernels status` with separate queue and running timeouts.
 
+    `queue_timeout_min` caps how long the kernel may stay queued before failing fast.
+    `max_wait_min` caps execution time once the kernel enters `running`.
     Returns (last_status, saw_running, timed_out_reason).
     """
     start = time.time()
-    deadline = start + max_wait_min * 60
     queue_deadline = start + queue_timeout_min * 60
+    run_deadline: float | None = None
+    hard_deadline = start + (queue_timeout_min + max_wait_min + 15) * 60
     last = ""
     last_log = 0.0
     status_errors = 0
@@ -143,7 +146,7 @@ def wait_for_kernel(
     if initial_sleep > 0:
         time.sleep(initial_sleep)
 
-    while time.time() < deadline:
+    while time.time() < hard_deadline:
         now = time.time()
         elapsed_min = (now - start) / 60
         try:
@@ -172,8 +175,10 @@ def wait_for_kernel(
         else:
             status_errors = 0
 
-        if status == "running":
+        if status == "running" and not saw_running:
             saw_running = True
+            run_deadline = now + max_wait_min * 60
+            print(f"[{elapsed_min:.1f}m] Kaggle kernel started running (render timeout: {max_wait_min} min).", flush=True)
         if status != last or now - last_log >= 300:
             print(f"[{elapsed_min:.1f}m] Kaggle: {status} | {raw[:200]}", flush=True)
             last = status
@@ -183,12 +188,17 @@ def wait_for_kernel(
         if not saw_running and status == "queued" and now >= queue_deadline:
             timed_out_reason = (
                 f"Kaggle kernel stayed queued for {queue_timeout_min} minutes without starting. "
-                "Fail-fast aborting instead of waiting hours."
+                "Check Kaggle Active Events / weekly GPU quota, or use the free Google Colab notebook."
+            )
+            break
+        if saw_running and run_deadline is not None and now >= run_deadline:
+            timed_out_reason = (
+                f"Kaggle kernel did not finish within {max_wait_min} minutes after starting (last status: {last or 'none'})."
             )
             break
         time.sleep(poll_sec)
     else:
-        timed_out_reason = f"Kaggle kernel did not finish within {max_wait_min} minutes (last status: {last or 'none'})."
+        timed_out_reason = f"Kaggle kernel exceeded total wait limit (last status: {last or 'none'})."
 
     return last, saw_running, timed_out_reason
 

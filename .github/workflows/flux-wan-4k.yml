@@ -34,7 +34,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 140
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,6 +45,8 @@ jobs:
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_QUEUE_TIMEOUT_MIN: "30"
+          KAGGLE_MAX_WAIT_MIN: "90"
           PHOTO_PROMPT: ${{ inputs.photo_prompt }}
           ASPECT: ${{ inputs.aspect }}
           REF_PHOTO: ${{ inputs.ref_photo }}

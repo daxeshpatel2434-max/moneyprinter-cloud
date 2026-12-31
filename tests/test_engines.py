@@ -60,6 +60,73 @@ class KaggleTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 kaggle_video.run_kaggle_jobs([{"index": 1}], Path(tempfile.gettempdir()))
 
+    def test_wait_for_kernel_queue_timeout_mentions_colab(self) -> None:
+        import subprocess
+
+        now = [1000.0]
+
+        def fake_kaggle(*args, timeout=60):
+            return subprocess.CompletedProcess(args, 0, 'has status "KernelWorkerStatus.QUEUED"', "")
+
+        def fake_sleep(sec):
+            now[0] += 600.0
+
+        with mock.patch.object(kaggle_video, "_kaggle", side_effect=fake_kaggle), \
+             mock.patch.object(kaggle_video.time, "time", side_effect=lambda: now[0]), \
+             mock.patch.object(kaggle_video.time, "sleep", side_effect=fake_sleep):
+            last, saw_running, reason = kaggle_video.wait_for_kernel(
+                "u/s", max_wait_min=90, queue_timeout_min=30, poll_sec=30, initial_sleep=0
+            )
+        self.assertEqual(last, "queued")
+        self.assertFalse(saw_running)
+        self.assertIn("30 minutes", reason)
+        self.assertIn("Colab", reason)
+
+    def test_wait_for_kernel_run_timeout_starts_after_running(self) -> None:
+        import subprocess
+
+        now = [0.0]
+        responses = [
+            'has status "KernelWorkerStatus.QUEUED"',   # t=0
+            'has status "KernelWorkerStatus.QUEUED"',   # t=20m (still within 30m queue)
+            'has status "KernelWorkerStatus.RUNNING"',  # t=25m (run_deadline = 25m + 90m = 115m)
+            'has status "KernelWorkerStatus.RUNNING"',  # t=105m (80m running < 90m, must continue!)
+            'has status "KernelWorkerStatus.COMPLETE"', # t=110m (85m running, finishes cleanly!)
+        ]
+        times = [0.0, 20 * 60, 25 * 60, 105 * 60, 110 * 60]
+        idx = [0]
+
+        def fake_kaggle(*args, timeout=60):
+            out = responses[min(idx[0], len(responses) - 1)]
+            idx[0] += 1
+            return subprocess.CompletedProcess(args, 0, out, "")
+
+        def fake_sleep(sec):
+            now[0] = times[min(idx[0], len(times) - 1)]
+
+        with mock.patch.object(kaggle_video, "_kaggle", side_effect=fake_kaggle), \
+             mock.patch.object(kaggle_video.time, "time", side_effect=lambda: now[0]), \
+             mock.patch.object(kaggle_video.time, "sleep", side_effect=fake_sleep):
+            last, saw_running, reason = kaggle_video.wait_for_kernel(
+                "u/s", max_wait_min=90, queue_timeout_min=30, poll_sec=30, initial_sleep=0
+            )
+        self.assertEqual(last, "complete")
+        self.assertTrue(saw_running)
+        self.assertEqual(reason, "")
+
+    def test_run_studio_build_config_duration_and_missing_photo(self) -> None:
+        import run_studio
+
+        cfg = run_studio.build_config({"STUDIO_DURATION": "5", "STUDIO_QUALITY": "fast"})
+        self.assertEqual(cfg["duration"], "5")
+        self.assertEqual(cfg["quality"], "fast")
+        with self.assertRaises(SystemExit):
+            run_studio.build_config({
+                "STUDIO_PHOTO": "does_not_exist_12345.jpg",
+                "GITHUB_REPOSITORY": "o/r",
+                "GITHUB_SHA": "abc",
+            })
+
 
 class EngineWiringTests(unittest.TestCase):
     def test_engine_wants_ai(self) -> None:
